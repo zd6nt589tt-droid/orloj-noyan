@@ -1,208 +1,136 @@
-
 name: Orloj Istanbul
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: orloj-pages
   cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Original Orloj source
+      - name: Original Orloj source (pinned revision)
         uses: actions/checkout@v4
         with:
           repository: kshetline/prague-clock
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
-
       - name: Apply Istanbul and dial modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
 
+
+          def replace(path, old, new):
+              p = Path(path)
+              text = p.read_text(encoding='utf-8')
+              assert old in text, f'Upstream source changed: {path}: {old[:80]}'
+              p.write_text(text.replace(old, new, 1), encoding='utf-8')
+
           p = Path('src/app/app.component.ts')
           s = p.read_text(encoding='utf-8')
-
-          s = s.replace('Prague, CZE', 'Istanbul, TUR')
-          s = s.replace('50.0870', '41.0082')
-          s = s.replace('14.4185', '28.9784')
-          s = s.replace('Europe/Prague', 'Europe/Istanbul')
-
-          s = s.replace("  background: '#4D4D4D',", "  background: '#000000',")
-          s = s.replace('  collapsed: false,', '  collapsed: true,')
-          s = s.replace('  disableDst: true,', '  disableDst: false,')
-
-          s = s.replace(
-              '    settings = settings ?? defaultSettings;',
-              '    settings = defaultSettings;'
-          )
-
-          s = s.replace(
-              '59999 - Date.now() % 60000',
-              '60000 - Date.now() % 60000 + 20'
-          )
-
-          s = s.replace(
-              '    this.setNow();\n    this.placeName = placeName;',
-              '    this.setNow();\n    this.updateTime(true);\n    this.placeName = placeName;'
-          )
-
+          s = s.replace('Prague, CZE', 'Istanbul, TUR').replace('50.0870', '41.0082').replace('14.4185', '28.9784').replace('Europe/Prague', 'Europe/Istanbul')
+          s = s.replace('  background: \'#4D4D4D\',', "  background: '#000000',").replace('  collapsed: false,', '  collapsed: true,').replace('  disableDst: true,', '  disableDst: false,')
+          s = s.replace('    settings = settings ?? defaultSettings;', '    settings = defaultSettings; // Fixed Istanbul display: ignore saved locations.')
+          s = s.replace('59999 - Date.now() % 60000', '60000 - Date.now() % 60000 + 20')
+          s = s.replace('  outerRingAngle = 0;', '  outerRingAngle = 0;\n  currentMinute = 60;')
           old = '    const wt = date.wallTime;\n    const dateLocal'
-
-          new = """    const wt = date.wallTime;
-              const minute = wt.minute === 0 ? 60 : wt.minute;
-              const minuteBlue = '#2F9DE7';
-              const minuteGold = '#FFECAE';
-
-              const makeMinuteRing = (current: number): string => {
-                let html = '';
-
-                for (let i = 1; i <= 60; ++i) {
-                  const angle = i * 6;
-                  const fill = i === current ? minuteBlue : minuteGold;
-                  const digit = (n: string): string => n === '0' ? '0' : String.fromCharCode(0x26F + Number(n));
-                  const glyph = i <= 24 ? String.fromCharCode(0x26F + i) : String(i).split('').map(digit).join('');
-
-                  html += `<g transform="rotate(${angle})"><text x="0" y="-266" text-anchor="middle" style="font-family: Horologium; font-size: 25px; fill: ${fill};">${glyph}</text></g>`;
-                }
-
-                return html;
-              };
-
-              this.self.bohemianHours = makeMinuteRing(minute);
-              this.self.bohemianHoursSouth = makeMinuteRing(minute);
-
-              const dateLocal"""
-
-          assert old in s, 'Minute update block not found'
-          s = s.replace(old, new, 1)
-
+          assert old in s
+          s = s.replace(old, '    const wt = date.wallTime;\n    this.currentMinute = wt.minute || 60;\n    const dateLocal', 1)
+          # Explicitly update once after init even if initial track-time set the time before initialization.
+          s = s.replace('    this.setNow();\n    this.placeName = placeName;', '    this.setNow();\n    this.updateTime(true);\n    this.placeName = placeName;')
+          assert 'this.currentMinute = wt.minute || 60;' in s
           p.write_text(s, encoding='utf-8')
 
           p = Path('src/app/app.component.html')
           s = p.read_text(encoding='utf-8')
-
-          s = s.replace(
-              'id="outerRingNumbers" [attr.transform]="rotate(outerRingAngle)"',
-              'id="outerRingNumbers"'
-          )
-
+          start = s.index('            <g *ngIf="!self.southern" id="outerRingNumbers"')
+          end = s.index('          </g>', start)
+          s = s[:start] + s[end:]
+          # Fixed minute scale; normal decimal glyphs from the original font.
+          ring = '<g id="minute-scale" aria-label="Minutes">'
+          for i in range(1, 61):
+              ring += f"""<g transform="rotate({i*6})"><text x="0" y="-267" text-anchor="middle" textLength="{25 if i >= 10 else 13}" lengthAdjust="spacingAndGlyphs" style="font-family: Horologium, serif; font-size: 32px;" [attr.fill]="currentMinute === {i} ? '#2F9DE7' : '#FFECAE'">{i}</text></g>"""
+          ring += '</g>'
+          needle = '      </g>\n    </svg>\n  </div>\n\n  <div *ngIf="showInfoPanel"'
+          assert needle in s
+          s = s.replace(needle, ring + '\n' + needle, 1)
           needle = '          <g id="eventLabels">'
-
           assert needle in s
-
-          s = s.replace(
-              needle,
-              needle + """
-                        <path id="sila-path" d="M -174 -101 A 201 201 0 0 1 -101 -174" class="textPath"/>
-                        <text>
-                          <textPath href="#sila-path" startOffset="50%" class="eventText">
-                            <tspan style="font-size: 15px; letter-spacing: 1.5px;">SILA</tspan>
-                          </textPath>
-                        </text>
-              """,
-              1
-          )
-
+          s = s.replace(needle, needle + '<path id="sila-path" d="M -132 -161 L -91 -111" class="textPath"/><text><textPath href="#sila-path" startOffset="50%" class="eventText"><tspan style="font-size: 13px;">SILA</tspan></textPath></text>', 1)
           needle = '        <g id="frontPart">'
-
           assert needle in s
-
-          s = s.replace(
-              needle,
-              """
-                  <path id="noyan-globe-path" d="M -65 42 A 78 78 0 0 0 65 42" class="textPath"/>
-                  <text class="eventText">
-                    <textPath href="#noyan-globe-path" startOffset="50%">
-                      <tspan style="font-size: 15px; letter-spacing: 1.5px;">NOYAN</tspan>
-                    </textPath>
-                  </text>
-              """ + needle,
-              1
-          )
-
-          s = s.replace(
-              '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>',
-              '<div id="graphics-credit">Original SVG: Jan Tošovský (CC BY 3.0) · Software: Kerry Shetline (MIT) · Istanbul modification: Orloj Noyan</div>'
-          )
-
+          s = s.replace(needle, '<path id="noyan-path" d="M 86.78 103.42 A 135 135 0 0 0 132.95 23.44" class="textPath"/><text><textPath href="#noyan-path" startOffset="50%" class="eventText"><tspan style="font-size: 13px;">NOYAN</tspan></textPath></text>' + needle, 1)
+          s = s.replace('<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '<div id="graphics-credit">Original SVG: Jan Tošovský (CC BY 3.0) · Software: Kerry Shetline (MIT) · Istanbul modification: Orloj Noyan</div>')
+          # Painted enamel and warm brass gradients, no expensive noise filters.
+          defs = """<radialGradient id="enamel-blue" gradientUnits="userSpaceOnUse" cx="-80" cy="-155" r="465">
+            <stop offset="0" stop-color="#4C91B7"/><stop offset=".36" stop-color="#337FA9"/>
+            <stop offset=".68" stop-color="#286D96"/><stop offset="1" stop-color="#194666"/>
+          </radialGradient>
+          <radialGradient id="enamel-dark" gradientUnits="userSpaceOnUse" cx="-125" cy="-170" r="560">
+            <stop offset="0" stop-color="#30434A"/><stop offset=".5" stop-color="#1D2D35"/><stop offset="1" stop-color="#101B20"/>
+          </radialGradient>
+          <linearGradient id="brass-base" gradientUnits="userSpaceOnUse" x1="-250" y1="-250" x2="250" y2="250">
+            <stop offset="0" stop-color="#F0D89A"/><stop offset=".45" stop-color="#C2A265"/><stop offset=".7" stop-color="#E2C58A"/><stop offset="1" stop-color="#9C7943"/>
+          </linearGradient>"""
+          s = s.replace('<defs>', '<defs>' + defs, 1)
+          overlay_defs = defs.replace('enamel-dark', 'overlay-dark').replace('enamel-blue', 'overlay-blue').replace('brass-base', 'brass-overlay')
+          marker = '<svg viewBox="0 0 600 600" class="svg-overlay"'
+          assert marker in s
+          a, b = s.split(marker, 1)
+          s = a + marker + b.replace('<defs>', '<defs>' + overlay_defs, 1)
+          s = s.replace('#4A374F', '#382D3B').replace('#A92237', '#852D37').replace('#C81B2F', '#B04442')
           p.write_text(s, encoding='utf-8')
 
           p = Path('src/app/app.component.scss')
-
           with p.open('a', encoding='utf-8') as f:
               f.write('''
+          /* Fixed Istanbul screensaver layout */
           .wrapper, .wrapper.narrow, .wrapper.collapsed {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100vw;
-            height: var(--mfvh);
-            min-height: 0;
-            box-sizing: border-box;
-            padding: 0;
-            margin: 0;
-            background: #000;
+            display: flex; align-items: center; justify-content: center;
+            width: 100vw; height: var(--mfvh); min-height: 0;
+            box-sizing: border-box; padding: 0; margin: 0; background: #000;
             overflow: hidden;
           }
-
-          .controls,
-          #alt-language-menu,
-          .info-panel-overlay {
-            display: none !important;
-          }
-
-          #svg-wrapper {
-            position: relative;
-            flex: none;
-            align-self: center;
-          }
-
+          .controls, #alt-language-menu, .info-panel-overlay { display: none !important; }
+          #svg-wrapper { position: relative; flex: none; align-self: center; }
           #svg-wrapper > svg {
-            display: block;
-            width: min(100vw, var(--mfvh));
-            height: min(100vw, var(--mfvh));
-            min-width: 0;
-            min-height: 0;
-            margin: 0;
+            display: block; width: min(100vw, var(--mfvh)); height: min(100vw, var(--mfvh));
+            min-width: 0; min-height: 0; margin: 0;
           }
+          #svg-wrapper > .svg-overlay { position: absolute; inset: 0; }
+          #graphics-credit { font-size: 10px; bottom: 5px; left: 5px; }
 
-          #svg-wrapper > .svg-overlay {
-            position: absolute;
-            inset: 0;
-          }
-
-          #graphics-credit {
-            font-size: 10px;
-            bottom: 5px;
-            left: 5px;
-          }
+          /* Enamel and aged brass, matching the original shapes. */
+          .post-2018 .unequalHourArea, .post-2018 .unequalHour1,
+          .post-2018 .unequalHour2, .post-2018 .unequalHour3,
+          .post-2018 .unequalHour4, .post-2018 .unequalHour5,
+          .post-2018 .unequalHour6, .post-2018 .innerCircle,
+          .post-2018 .midnightSunColor { fill: url('#enamel-blue'); }
+          .post-2018 .outerRingBackground, .post-2018 .darkArea { fill: url('#enamel-dark'); }
+          .post-2018 .signsArea { fill: url('#overlay-dark'); }
+          .post-2018 .baseCircle, .post-2018 .outerRingBorder,
+          .post-2018 .unequalHourBorder { stroke: url('#brass-base'); }
+          .post-2018 .eclipticCircle, .post-2018 .eclipticDial,
+          .post-2018 .leverRafieGolden { stroke: url('#brass-overlay'); }
+          .post-2018 .handSymbol, .post-2018 .eclipticSymbol,
+          .post-2018 .hourAngleStarSymbol, .post-2018 .sunBeamLargeSymbol,
+          .post-2018 .sunBeamSmallSymbol { fill: url('#brass-overlay'); }
+          .post-2018 #globe-host { filter: saturate(.8) brightness(.91); }
           ''')
 
           p = Path('src/index.html')
-          s = p.read_text(encoding='utf-8')
-          s = s.replace(
-              'Pražský Orloj - Prague Astronomical Clock Simulator',
-              'Orloj – Istanbul / Noyan'
-          )
+          s = p.read_text(encoding='utf-8').replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj – Istanbul / Noyan')
           p.write_text(s, encoding='utf-8')
-
           PYTHON_PATCH
-
       - uses: actions/setup-node@v4
         with:
           node-version: '16'
-
       - name: Build
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -210,13 +138,11 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx ng build --configuration production --localize=false --base-href /orloj-noyan/
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tosovsky (CC BY 3.0). Modified for Istanbul: 60-minute dial, blue current minute, SILA and NOYAN inscriptions.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute scale, SILA and NOYAN inscriptions, enamel and aged brass palette, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/prague-clock
-
   deploy:
     needs: build
     runs-on: ubuntu-latest
