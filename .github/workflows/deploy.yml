@@ -252,8 +252,8 @@ jobs:
             if(time) {
               // Freeze the mocked clock before stepping it; do not mix wall-time drift with runFor.
               const now=await p.evaluate(()=>Date.now());
+              // Do not rewind after pauseAt: scheduled timer callbacks may retain the later display state.
               await p.clock.pauseAt(new Date(now+5000));
-              await p.clock.setSystemTime(new Date(time));
               await p.clock.runFor(500);
             }
             return p;
@@ -273,7 +273,7 @@ jobs:
              assert.deepEqual(design.sizes,['29px']); assert.equal(design.families.length,1); assert.equal(design.compressed,false);
              assert.equal(design.background,'rgb(255, 255, 255)'); assert.equal(design.moon,false); assert.ok(design.eventFonts.every(f=>f.startsWith('Cinzel'))); assert.ok(design.eventFontLoaded); assert.deepEqual(design.romanSizes,['50px']);
              for(const label of ['GÜN DOĞUMU','ŞAFAK','GÜN BATIMI','ALACAKARANLIK']) assert.ok(design.labels.includes(label),label);
-             assert.ok(design.roman.includes('-221.0')); console.log('PASS V13.1 design',JSON.stringify(design));
+             assert.ok(design.roman.includes('-221.0')); console.log('PASS V13.2 design',JSON.stringify(design));
              for(let i=0;i<180;i++){await live.waitForTimeout(1000);const s=await read(live);verifyClock(s,'live '+i,1);seen.add(s.white[0]);}
              const last=await read(live);assert.ok(seen.size>=50,'real-time seconds coverage');
              for(const k of ['hand','zodiac','sun','moon']) assert.notEqual(first[k],last[k],'live '+k+' moves');
