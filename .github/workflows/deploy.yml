@@ -62,14 +62,14 @@ jobs:
           # Fixed minute scale; normal decimal glyphs from the original font.
           ring = '<g id="minute-scale" aria-label="Minutes">'
           for i in range(1, 61):
-              ring += f"""<g transform="rotate({i*6})"><text x="0" y="-267" text-anchor="middle" style="font-family: Horologium, serif; font-size: 29px;" data-minute="{i}" [attr.fill]="currentSecond === {i} ? '#86C7A6' : currentMinute === {i} ? '#2F9DE7' : '#FFECAE'">{i}</text></g>"""
+              ring += f"""<g transform="rotate({i*6})"><text x="0" y="-267" text-anchor="middle" style="font-family: Cinzel, serif; font-size: 26px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums;" data-minute="{i}" [attr.fill]="currentSecond === {i} ? '#86C7A6' : currentMinute === {i} ? '#2F9DE7' : '#FFECAE'">{i}</text></g>"""
           ring += '</g>'
           needle = '      </g>\n    </svg>\n  </div>\n\n  <div *ngIf="showInfoPanel"'
           assert needle in s
           s = s.replace(needle, ring + '\n' + needle, 1)
           needle = '        <g id="frontPart">'
           assert needle in s
-          s = s.replace(needle, '<path id="rahmi-path" d="M -63.801 -119.993 A 135.90 135.90 0 0 1 63.801 -119.993" class="textPath"/><text id="rahmi-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#rahmi-path" startOffset="50%">RAHMİ</textPath></text><path id="noyan-path" d="M 72.016 115.250 A 135.90 135.90 0 0 0 135.817 4.743" class="textPath"/><text id="noyan-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#noyan-path" startOffset="50%">NOYAN</textPath></text><path id="sila-path" d="M -135.817 4.743 A 135.90 135.90 0 0 0 -72.016 115.250" class="textPath"/><text id="sila-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#sila-path" startOffset="50%">SILA</textPath></text>' + needle, 1)
+          s = s.replace(needle, '<path id="rahmi-path" d="M -54.490 -77.819 A 95 95 0 0 1 54.490 -77.819" class="textPath"/><text id="rahmi-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#rahmi-path" startOffset="50%">RAHMİ</textPath></text><path id="noyan-path" d="M 40.149 86.099 A 95 95 0 0 0 94.638 -8.280" class="textPath"/><text id="noyan-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#noyan-path" startOffset="50%">NOYAN</textPath></text><path id="sila-path" d="M -94.638 -8.280 A 95 95 0 0 0 -40.149 86.099" class="textPath"/><text id="sila-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#sila-path" startOffset="50%">SILA</textPath></text>' + needle, 1)
           s = s.replace('<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '<div id="graphics-credit">Original SVG: Jan Tošovský (CC BY 3.0) · Software: Kerry Shetline (MIT) · Istanbul modification: Orloj Noyan</div>')
           # Painted enamel and warm brass gradients, no expensive noise filters.
           defs = """<radialGradient id="enamel-blue" gradientUnits="userSpaceOnUse" cx="-80" cy="-155" r="465">
@@ -136,7 +136,7 @@ jobs:
           ''')
 
           p = Path('src/index.html')
-          s = p.read_text(encoding='utf-8').replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj – Istanbul / Noyan')
+          s = p.read_text(encoding='utf-8').replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj')
           s = s.replace('</head>', '<style>@font-face { font-family: Cinzel; src: url(assets/fonts/Cinzel.ttf) format("truetype"); font-weight: 400 900; font-display: block; }</style></head>')
           p.write_text(s, encoding='utf-8')
           p = Path('src/app/app.component.html')
@@ -185,6 +185,35 @@ jobs:
           missing = [c for c in required if ord(c) not in cmap or cmap[ord(c)] == '.notdef']
           assert not missing, f'Cinzel missing required glyphs: {missing}'
           print('PASS: all Turkish letters and digits present in bundled Cinzel')
+          from fontTools.varLib.instancer import instantiateVariableFont
+          from fontTools.pens.boundsPen import BoundsPen
+          from pathlib import Path
+          import re
+          static = instantiateVariableFont(font, {'wght': 500})
+          glyphs = static.getGlyphSet()
+          units = static['head'].unitsPerEm
+          bounds = {}
+          for c in '0123456789':
+              pen = BoundsPen(glyphs)
+              glyphs[cmap[ord(c)]].draw(pen)
+              bounds[c] = pen.bounds
+          # Every numeral has the same 19 SVG-unit ink height. Keep a common
+          # horizontal scale so a two-digit numeral never crowds its neighbors.
+          advances = [glyphs[cmap[ord(c)]].width * 26 / units for c in bounds]
+          sx = min(1.0, 25.0 / (2 * max(advances)))
+          p = Path('src/app/app.component.html')
+          html = p.read_text(encoding='utf-8')
+          for i in range(1, 61):
+              chars = str(i)
+              ymin = min(bounds[c][1] for c in chars) * 26 / units
+              ymax = max(bounds[c][3] for c in chars) * 26 / units
+              sy = 19 / (ymax - ymin)
+              baseline = -275 + sy * (ymax + ymin) / 2
+              pattern = r'<text x="0" y="-267"(?=[^>]*data-minute="' + str(i) + r'")'
+              html, count = re.subn(pattern, f'<text x="0" y="0" transform="translate(0 {baseline:.6f}) scale({sx:.6f} {sy:.6f})"', html)
+              assert count == 1, f'Expected one minute numeral {i}'
+          p.write_text(html, encoding='utf-8')
+          print('PASS: all 60 numeral ink heights normalized to 19 SVG units')
           FONT_CHECK
       - uses: actions/setup-node@v4
         with:
@@ -194,9 +223,9 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           npm ci --legacy-peer-deps --no-audit --no-fund
-          npx ng build --configuration production --localize=false --base-href /orloj-noyan/
+          npx ng build --configuration production --localize=false --base-href "/${GITHUB_REPOSITORY##*/}/"
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, RAHMİ, SILA and NOYAN inscriptions at 120-degree intervals, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, white screensaver background, uniform uncompressed minute glyphs, Turkish event inscriptions in Cinzel, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, RAHMİ, SILA and NOYAN inscriptions at 120-degree intervals, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, white screensaver background, Cinzel minute glyphs normalized to equal ink height, Turkish event inscriptions in Cinzel, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
@@ -204,7 +233,7 @@ jobs:
       - name: Test clock in Chromium
         run: |
           mkdir -p /tmp/orloj-test /tmp/orloj-web
-          ln -s "$PWD/dist/prague-clock" /tmp/orloj-web/orloj-noyan
+          ln -s "$PWD/dist/prague-clock" "/tmp/orloj-web/${GITHUB_REPOSITORY##*/}"
           python3 -m http.server 8765 --directory /tmp/orloj-web >/tmp/orloj-http.log 2>&1 &
           cd /tmp/orloj-test
           npm install --no-audit --no-fund playwright@1.51.1
@@ -213,7 +242,7 @@ jobs:
           const { chromium } = require('playwright');
           const assert = require('node:assert/strict');
           const refs = [{"label":"hour-00","utc":"2026-12-25T03:40:10+00:00","sun":273.344307,"moon":108.927149,"phase":195.582842,"sidereal":87.654249},{"label":"hour-01","utc":"2026-12-25T04:40:10+00:00","sun":273.386739,"moon":109.561668,"phase":196.174929,"sidereal":102.69532},{"label":"hour-02","utc":"2026-12-25T05:40:10+00:00","sun":273.429172,"moon":110.195864,"phase":196.766692,"sidereal":117.736391},{"label":"hour-03","utc":"2026-12-25T06:40:10+00:00","sun":273.471605,"moon":110.829725,"phase":197.358121,"sidereal":132.777461},{"label":"hour-04","utc":"2026-12-25T07:40:10+00:00","sun":273.514038,"moon":111.46324,"phase":197.949202,"sidereal":147.818532},{"label":"hour-05","utc":"2026-12-25T08:40:10+00:00","sun":273.556471,"moon":112.096396,"phase":198.539925,"sidereal":162.859603},{"label":"hour-06","utc":"2026-12-25T09:40:10+00:00","sun":273.598905,"moon":112.729183,"phase":199.130279,"sidereal":177.900673},{"label":"hour-07","utc":"2026-12-25T10:40:10+00:00","sun":273.641338,"moon":113.361589,"phase":199.720251,"sidereal":192.941744},{"label":"hour-08","utc":"2026-12-25T11:40:10+00:00","sun":273.683772,"moon":113.993602,"phase":200.30983,"sidereal":207.982814},{"label":"hour-09","utc":"2026-12-25T12:40:10+00:00","sun":273.726206,"moon":114.625212,"phase":200.899006,"sidereal":223.023885},{"label":"hour-10","utc":"2026-12-25T13:40:10+00:00","sun":273.768641,"moon":115.256407,"phase":201.487767,"sidereal":238.064956},{"label":"hour-11","utc":"2026-12-25T14:40:10+00:00","sun":273.811075,"moon":115.887177,"phase":202.076102,"sidereal":253.106026},{"label":"hour-12","utc":"2026-12-25T15:40:10+00:00","sun":273.85351,"moon":116.517511,"phase":202.664002,"sidereal":268.147096},{"label":"hour-13","utc":"2026-12-25T16:40:10+00:00","sun":273.895945,"moon":117.147399,"phase":203.251454,"sidereal":283.188167},{"label":"hour-14","utc":"2026-12-25T17:40:10+00:00","sun":273.93838,"moon":117.776829,"phase":203.83845,"sidereal":298.229237},{"label":"hour-15","utc":"2026-12-25T18:40:10+00:00","sun":273.980815,"moon":118.405793,"phase":204.424978,"sidereal":313.270308},{"label":"hour-16","utc":"2026-12-25T19:40:10+00:00","sun":274.023251,"moon":119.034279,"phase":205.011028,"sidereal":328.311378},{"label":"hour-17","utc":"2026-12-25T20:40:10+00:00","sun":274.065686,"moon":119.662277,"phase":205.596591,"sidereal":343.352448},{"label":"hour-18","utc":"2026-12-25T21:40:10+00:00","sun":274.108122,"moon":120.289779,"phase":206.181656,"sidereal":358.393518},{"label":"hour-19","utc":"2026-12-25T22:40:10+00:00","sun":274.150558,"moon":120.916773,"phase":206.766215,"sidereal":13.434589},{"label":"hour-20","utc":"2026-12-25T23:40:10+00:00","sun":274.192995,"moon":121.543252,"phase":207.350257,"sidereal":28.475659},{"label":"hour-21","utc":"2026-12-26T00:40:10+00:00","sun":274.235431,"moon":122.169204,"phase":207.933773,"sidereal":43.516729},{"label":"hour-22","utc":"2026-12-26T01:40:10+00:00","sun":274.277868,"moon":122.794623,"phase":208.516755,"sidereal":58.557799},{"label":"hour-23","utc":"2026-12-26T02:40:10+00:00","sun":274.320305,"moon":123.419497,"phase":209.099192,"sidereal":73.598869},{"label":"hour-24","utc":"2026-12-26T03:40:10+00:00","sun":274.362742,"moon":124.043818,"phase":209.681076,"sidereal":88.639939},{"label":"day-7","utc":"2027-01-01T03:40:10+00:00","sun":280.476066,"moon":206.543777,"phase":286.067711,"sidereal":94.553807},{"label":"lunation","utc":"2027-01-23T16:24:12.976000+00:00","sun":303.428942,"moon":139.898818,"phase":196.469876,"sidereal":307.76138},{"label":"year","utc":"2027-12-25T03:40:10+00:00","sun":273.097265,"moon":242.053441,"phase":328.956176,"sidereal":87.416465},{"label":"season-03-00","utc":"2027-03-20T00:40:10+00:00","sun":359.182582,"moon":147.027213,"phase":147.844631,"sidereal":126.311368},{"label":"season-03-06","utc":"2027-03-20T06:40:10+00:00","sun":359.431016,"moon":150.630897,"phase":151.199881,"sidereal":216.557774},{"label":"season-03-12","utc":"2027-03-20T12:40:10+00:00","sun":359.679412,"moon":154.230549,"phase":154.551137,"sidereal":306.804179},{"label":"season-03-18","utc":"2027-03-20T18:40:10+00:00","sun":359.92777,"moon":157.824828,"phase":157.897058,"sidereal":37.050583},{"label":"season-06-00","utc":"2027-06-21T00:40:10+00:00","sun":89.462812,"moon":291.452927,"phase":201.990116,"sidereal":217.97677},{"label":"season-06-06","utc":"2027-06-21T06:40:10+00:00","sun":89.701319,"moon":294.414328,"phase":204.713009,"sidereal":308.223188},{"label":"season-06-12","utc":"2027-06-21T12:40:10+00:00","sun":89.939819,"moon":297.371081,"phase":207.431262,"sidereal":38.469605},{"label":"season-06-18","utc":"2027-06-21T18:40:10+00:00","sun":90.178312,"moon":300.323916,"phase":210.145604,"sidereal":128.716022},{"label":"season-09-00","utc":"2027-09-23T00:40:10+00:00","sun":179.781409,"moon":84.604882,"phase":264.823473,"sidereal":310.627774},{"label":"season-09-06","utc":"2027-09-23T06:40:10+00:00","sun":180.026014,"moon":88.055222,"phase":268.029208,"sidereal":40.874192},{"label":"season-09-12","utc":"2027-09-23T12:40:10+00:00","sun":180.270658,"moon":91.520963,"phase":271.250305,"sidereal":131.120611},{"label":"season-09-18","utc":"2027-09-23T18:40:10+00:00","sun":180.515341,"moon":95.002154,"phase":274.486813,"sidereal":221.367029},{"label":"season-12-00","utc":"2027-12-21T00:40:10+00:00","sun":268.895276,"moon":187.174018,"phase":278.278741,"sidereal":38.350633},{"label":"season-12-06","utc":"2027-12-21T06:40:10+00:00","sun":269.149836,"moon":190.610241,"phase":281.460405,"sidereal":128.597041},{"label":"season-12-12","utc":"2027-12-21T12:40:10+00:00","sun":269.40441,"moon":194.031916,"phase":284.627506,"sidereal":218.843451},{"label":"season-12-18","utc":"2027-12-21T18:40:10+00:00","sun":269.659,"moon":197.43909,"phase":287.78009,"sidereal":309.08986}];
-          const url = 'http://127.0.0.1:8765/orloj-noyan/';
+          const url = 'http://127.0.0.1:8765/' + process.env.GITHUB_REPOSITORY.split('/').pop() + '/';
           const mod = x => (x%360+360)%360;
           const err = (a,b) => Math.abs(mod(a-b+180)-180);
           const angle = x => Number(x?.match(/rotate\(([-+\d.eE]+)/)?.[1]);
@@ -270,10 +299,10 @@ jobs:
                const nums=[...document.querySelectorAll('#minute-scale text')];
                return {sizes:[...new Set(nums.map(n=>getComputedStyle(n).fontSize))], families:[...new Set(nums.map(n=>getComputedStyle(n).fontFamily))], compressed:nums.some(n=>n.hasAttribute('textLength')), background:getComputedStyle(document.querySelector('.wrapper')).backgroundColor, moon:document.getElementById('moon-disc-v10')!==null, eventFonts:[...document.querySelectorAll('.eventText, .eventText tspan')].map(n=>getComputedStyle(n).fontFamily), eventFontLoaded:document.fonts.check('500 20px Cinzel','GÜN DOĞUMU ŞAFAK'), romanSizes:[...new Set([...document.querySelectorAll('.timeText')].map(n=>getComputedStyle(n).fontSize))], labels:[...document.querySelectorAll('.eventText')].map(n=>n.textContent.trim()), roman:document.getElementById('timeTextPath').getAttribute('d')};
              });
-             assert.deepEqual(design.sizes,['29px']); assert.equal(design.families.length,1); assert.equal(design.compressed,false);
+             assert.deepEqual(design.sizes,['26px']); assert.ok(design.families[0].startsWith('Cinzel')); assert.equal(design.families.length,1); assert.equal(design.compressed,false);
              assert.equal(design.background,'rgb(255, 255, 255)'); assert.equal(design.moon,false); assert.ok(design.eventFonts.every(f=>f.startsWith('Cinzel'))); assert.ok(design.eventFontLoaded); assert.deepEqual(design.romanSizes,['50px']);
              for(const label of ['GÜN DOĞUMU','ŞAFAK','GÜN BATIMI','ALACAKARANLIK']) assert.ok(design.labels.includes(label),label);
-             assert.ok(design.roman.includes('-221.0')); console.log('PASS V13.3 design',JSON.stringify(design));
+             assert.ok(design.roman.includes('-221.0')); console.log('PASS V14 design',JSON.stringify(design));
              for(let i=0;i<180;i++){await live.waitForTimeout(1000);const s=await read(live);verifyClock(s,'live '+i,1);seen.add(s.white[0]);}
              const last=await read(live);assert.ok(seen.size>=50,'real-time seconds coverage');
              for(const k of ['hand','zodiac','sun','moon']) assert.notEqual(first[k],last[k],'live '+k+' moves');
