@@ -69,7 +69,7 @@ jobs:
           s = s.replace(needle, ring + '\n' + needle, 1)
           needle = '        <g id="frontPart">'
           assert needle in s
-          s = s.replace(needle, '<path id="noyan-path" d="M 68.88 73.87 A 101 101 0 0 0 98.41 22.72" class="textPath"/><text id="noyan-inscription" text-anchor="middle" fill="#FFDA63" style="font-family: Georgia, Times New Roman, serif; font-size: 13px; font-weight: normal; letter-spacing: 0.6px;"><textPath href="#noyan-path" startOffset="50%">NOYAN</textPath></text><path id="sila-path" d="M -98.41 22.72 A 101 101 0 0 0 -68.88 73.87" class="textPath"/><text id="sila-inscription" text-anchor="middle" fill="#FFDA63" style="font-family: Georgia, Times New Roman, serif; font-size: 13px; font-weight: normal; letter-spacing: 0.6px;"><textPath href="#sila-path" startOffset="50%">SILA</textPath></text>' + needle, 1)
+          s = s.replace(needle, '<path id="rahmi-path" d="M -63.801 -119.993 A 135.90 135.90 0 0 1 63.801 -119.993" class="textPath"/><text id="rahmi-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#rahmi-path" startOffset="50%">RAHMİ</textPath></text><path id="noyan-path" d="M 72.016 115.250 A 135.90 135.90 0 0 0 135.817 4.743" class="textPath"/><text id="noyan-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#noyan-path" startOffset="50%">NOYAN</textPath></text><path id="sila-path" d="M -135.817 4.743 A 135.90 135.90 0 0 0 -72.016 115.250" class="textPath"/><text id="sila-inscription" class="family-inscription" text-anchor="middle" dominant-baseline="central" fill="#FFDA63" style="font-family: Cinzel, Georgia, serif; font-size: 19.5px; font-weight: 600; letter-spacing: 0.6px;"><textPath href="#sila-path" startOffset="50%">SILA</textPath></text>' + needle, 1)
           s = s.replace('<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '<div id="graphics-credit">Original SVG: Jan Tošovský (CC BY 3.0) · Software: Kerry Shetline (MIT) · Istanbul modification: Orloj Noyan</div>')
           # Painted enamel and warm brass gradients, no expensive noise filters.
           defs = """<radialGradient id="enamel-blue" gradientUnits="userSpaceOnUse" cx="-80" cy="-155" r="465">
@@ -131,10 +131,16 @@ jobs:
           .post-2018 .handSymbol, .post-2018 .sunBeamLargeSymbol,
           .post-2018 .sunBeamSmallSymbol { fill: #FFDA63; }
           .post-2018 .leverRafieGolden { stroke: #FFDA63; }
+          .family-inscription, .post-2018 .sunBeamLargeSymbol, .post-2018 .sunBeamSmallSymbol { filter: drop-shadow(0 0 1.5px rgba(255,218,99,.8)); }
+          .moonDark { fill: #15191D; }
           ''')
+
+          p = Path('src/styles.scss')
+          replace(p, '.timeText {\n  font-size: 50px;', '.timeText {\n  font-size: 60px;')
 
           p = Path('src/index.html')
           s = p.read_text(encoding='utf-8').replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj – Istanbul / Noyan')
+          s = s.replace('</head>', '<style>@font-face { font-family: Cinzel; src: url(assets/fonts/Cinzel.ttf) format("truetype"); font-weight: 400 900; font-display: swap; }</style></head>')
           p.write_text(s, encoding='utf-8')
           p = Path('src/app/app.component.html')
           s = p.read_text(encoding='utf-8')
@@ -143,6 +149,9 @@ jobs:
           s = s.replace(old, old + ' [attr.data-phase-deg]="moonPhase"')
           p.write_text(s, encoding='utf-8')
           PYTHON_PATCH
+          mkdir -p src/assets/fonts
+          curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf' -o src/assets/fonts/Cinzel.ttf
+          curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/OFL.txt' -o src/assets/fonts/Cinzel-OFL.txt
       - uses: actions/setup-node@v4
         with:
           node-version: 16
@@ -153,7 +162,7 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx ng build --configuration production --localize=false --base-href /orloj-noyan/
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, symmetric SILA and NOYAN inscriptions, bright gold hands and Sun, enamel and aged brass palette, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, RAHMİ, SILA and NOYAN inscriptions at 120-degree intervals, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), enlarged Roman numerals, darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
