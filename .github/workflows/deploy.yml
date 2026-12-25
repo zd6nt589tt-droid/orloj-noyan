@@ -1,3 +1,4 @@
+
 name: Orloj Istanbul
 on:
   push:
@@ -17,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Original Orloj source (pinned revision)
+      - name: Original Orloj source
         uses: actions/checkout@v4
         with:
           repository: kshetline/prague-clock
@@ -29,9 +30,6 @@ jobs:
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
 
-          # -----------------------------
-          # app.component.ts
-          # -----------------------------
           p = Path('src/app/app.component.ts')
           s = p.read_text(encoding='utf-8')
 
@@ -46,109 +44,92 @@ jobs:
 
           s = s.replace(
               '    settings = settings ?? defaultSettings;',
-              '    settings = defaultSettings; // Fixed Istanbul display: ignore saved locations.'
+              '    settings = defaultSettings;'
           )
 
-          s = s.replace('59999 - Date.now() % 60000', '60000 - Date.now() % 60000 + 20')
+          s = s.replace(
+              '59999 - Date.now() % 60000',
+              '60000 - Date.now() % 60000 + 20'
+          )
 
           s = s.replace(
               '    this.setNow();\n    this.placeName = placeName;',
               '    this.setNow();\n    this.updateTime(true);\n    this.placeName = placeName;'
           )
 
-          old = """    const wt = date.wallTime;
-              const dateLocal"""
+          old = '    const wt = date.wallTime;\n    const dateLocal'
 
           new = """    const wt = date.wallTime;
               const minute = wt.minute === 0 ? 60 : wt.minute;
               const minuteBlue = '#2F9DE7';
               const minuteGold = '#FFECAE';
 
-              const makeMinuteRing = (current: number, southern: boolean): string => {
+              const makeMinuteRing = (current: number): string => {
                 let html = '';
 
                 for (let i = 1; i <= 60; ++i) {
-                  const pos = southern ? 61 - i : i;
-                  const start = (100 * pos / 60).toFixed(3);
+                  const angle = i * 6;
                   const fill = i === current ? minuteBlue : minuteGold;
+                  const digit = (n: string): string => n === '0' ? '0' : String.fromCharCode(0x26F + Number(n));
+                  const glyph = i <= 24 ? String.fromCharCode(0x26F + i) : String(i).split('').map(digit).join('');
 
-                  html += `<text style="font-size: 18px; fill: ${fill};"><textPath href="#outerRingTextPath" startOffset="${start}%" class="outerRingText">${i}</textPath></text>`;
+                  html += `<g transform="rotate(${angle})"><text x="0" y="-266" text-anchor="middle" style="font-family: Horologium; font-size: 25px; fill: ${fill};">${glyph}</text></g>`;
                 }
 
                 return html;
               };
 
-              this.bohemianHours = makeMinuteRing(minute, false);
-              this.bohemianHoursSouth = makeMinuteRing(minute, true);
+              this.self.bohemianHours = makeMinuteRing(minute);
+              this.self.bohemianHoursSouth = makeMinuteRing(minute);
 
               const dateLocal"""
 
-          if old not in s:
-              raise SystemExit('Target block for minute ring not found in app.component.ts')
-
+          assert old in s, 'Minute update block not found'
           s = s.replace(old, new, 1)
+
           p.write_text(s, encoding='utf-8')
 
-          # -----------------------------
-          # app.component.html
-          # -----------------------------
           p = Path('src/app/app.component.html')
           s = p.read_text(encoding='utf-8')
 
-          old = """            <g *ngIf="!self.southern" id="outerRingNumbers" [attr.transform]="rotate(outerRingAngle)"
-                         [innerHTML]="self.bohemianHours | safe"/>
-                      <g *ngIf="self.southern" id="outerRingNumbers" [attr.transform]="rotate(outerRingAngle)"
-                         [innerHTML]="self.bohemianHoursSouth | safe"/>"""
+          s = s.replace(
+              'id="outerRingNumbers" [attr.transform]="rotate(outerRingAngle)"',
+              'id="outerRingNumbers"'
+          )
 
-          new = """            <g *ngIf="!self.southern" id="outerRingNumbers" [innerHTML]="self.bohemianHours | safe"></g>
-                      <g *ngIf="self.southern" id="outerRingNumbers" [innerHTML]="self.bohemianHoursSouth | safe"></g>"""
-
-          if old not in s:
-              raise SystemExit('Outer ring number block not found in app.component.html')
-
-          s = s.replace(old, new, 1)
-
-          # SILA in the blue sector, curved like ORTVS-style labels
           needle = '          <g id="eventLabels">'
-          if needle not in s:
-              raise SystemExit('eventLabels group not found')
+
+          assert needle in s
 
           s = s.replace(
               needle,
               needle + """
-                        <path id="sila-path" d="M 88 -186 A 208 208 0 0 1 184 -103" class="textPath"/>
+                        <path id="sila-path" d="M -174 -101 A 201 201 0 0 1 -101 -174" class="textPath"/>
+                        <text>
+                          <textPath href="#sila-path" startOffset="50%" class="eventText">
+                            <tspan style="font-size: 15px; letter-spacing: 1.5px;">SILA</tspan>
+                          </textPath>
+                        </text>
               """,
               1
           )
 
-          # Insert SILA after c-cancri-path area
-          needle2 = '            <path id="c-cancri-path" d="M -62.3 232.8 A 241 241 0 0 0 62.3 232.8" class="textPath"/>'
-          insert2 = needle2 + """
-                      <text text-anchor="middle">
-                        <textPath href="#sila-path" startOffset="50%" class="eventText">
-                          <tspan style="letter-spacing: 2.2px; font-size: 13px;">SILA</tspan>
-                        </textPath>
-                      </text>"""
+          needle = '        <g id="frontPart">'
 
-          if needle2 not in s:
-              raise SystemExit('c-cancri path not found')
+          assert needle in s
 
-          s = s.replace(needle2, insert2, 1)
-
-          # NOYAN on the central globe, curved
-          needle3 = '      <g transform="translate(300, 300)" class="content">'
-          insert3 = needle3 + """
-                <path id="noyan-globe-path" d="M -36 18 A 44 44 0 0 0 36 18" class="textPath"/>
-                <text text-anchor="middle" class="eventText">
-                  <textPath href="#noyan-globe-path" startOffset="50%">
-                    <tspan style="letter-spacing: 1.7px; font-size: 13px;">NOYAN</tspan>
-                  </textPath>
-                </text>"""
-
-          if needle3 not in s:
-              raise SystemExit('overlay content group not found')
-
-          s = s.replace(needle3, insert3, 1)
+          s = s.replace(
+              needle,
+              """
+                  <path id="noyan-globe-path" d="M -65 42 A 78 78 0 0 0 65 42" class="textPath"/>
+                  <text class="eventText">
+                    <textPath href="#noyan-globe-path" startOffset="50%">
+                      <tspan style="font-size: 15px; letter-spacing: 1.5px;">NOYAN</tspan>
+                    </textPath>
+                  </text>
+              """ + needle,
+              1
+          )
 
           s = s.replace(
               '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>',
@@ -157,13 +138,10 @@ jobs:
 
           p.write_text(s, encoding='utf-8')
 
-          # -----------------------------
-          # app.component.scss
-          # -----------------------------
           p = Path('src/app/app.component.scss')
+
           with p.open('a', encoding='utf-8') as f:
               f.write('''
-          /* Fixed Istanbul screensaver layout */
           .wrapper, .wrapper.narrow, .wrapper.collapsed {
             display: flex;
             align-items: center;
@@ -211,13 +189,14 @@ jobs:
           }
           ''')
 
-          # -----------------------------
-          # src/index.html
-          # -----------------------------
           p = Path('src/index.html')
           s = p.read_text(encoding='utf-8')
-          s = s.replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj – Istanbul / Noyan')
+          s = s.replace(
+              'Pražský Orloj - Prague Astronomical Clock Simulator',
+              'Orloj – Istanbul / Noyan'
+          )
           p.write_text(s, encoding='utf-8')
+
           PYTHON_PATCH
 
       - uses: actions/setup-node@v4
@@ -231,7 +210,7 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx ng build --configuration production --localize=false --base-href /orloj-noyan/
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute outer ring with highlighted current minute, SILA curved blue-sector inscription, NOYAN curved globe inscription and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tosovsky (CC BY 3.0). Modified for Istanbul: 60-minute dial, blue current minute, SILA and NOYAN inscriptions.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
