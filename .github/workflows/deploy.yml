@@ -36,7 +36,7 @@ jobs:
           p = Path('src/app/app.component.ts')
           s = p.read_text(encoding='utf-8')
           s = s.replace('Prague, CZE', 'Istanbul, TUR').replace('50.0870', '41.0082').replace('14.4185', '28.9784').replace('Europe/Prague', 'Europe/Istanbul')
-          s = s.replace('  background: \'#4D4D4D\',', "  background: '#000000',").replace('  collapsed: false,', '  collapsed: true,').replace('  disableDst: true,', '  disableDst: false,')
+          s = s.replace('  background: \'#4D4D4D\',', "  background: '#FFFFFF',").replace('  collapsed: false,', '  collapsed: true,').replace('  disableDst: true,', '  disableDst: false,')
           s = s.replace('    settings = settings ?? defaultSettings;', '    settings = defaultSettings; // Fixed Istanbul display: ignore saved locations.')
           # Poll wall time independently of timeout drift or clock jumps.
           s = s.replace('          this.timeCheck = setTimeout(timeStep, 59999 - Date.now() % 60000);\n', '')
@@ -62,7 +62,7 @@ jobs:
           # Fixed minute scale; normal decimal glyphs from the original font.
           ring = '<g id="minute-scale" aria-label="Minutes">'
           for i in range(1, 61):
-              ring += f"""<g transform="rotate({i*6})"><text x="0" y="-267" text-anchor="middle" textLength="{25 if i >= 10 else 13}" lengthAdjust="spacingAndGlyphs" style="font-family: Horologium, serif; font-size: 32px;" data-minute="{i}" [attr.fill]="currentSecond === {i} ? '#86C7A6' : currentMinute === {i} ? '#2F9DE7' : '#FFECAE'">{i}</text></g>"""
+              ring += f"""<g transform="rotate({i*6})"><text x="0" y="-267" text-anchor="middle" style="font-family: Horologium, serif; font-size: 29px;" data-minute="{i}" [attr.fill]="currentSecond === {i} ? '#86C7A6' : currentMinute === {i} ? '#2F9DE7' : '#FFECAE'">{i}</text></g>"""
           ring += '</g>'
           needle = '      </g>\n    </svg>\n  </div>\n\n  <div *ngIf="showInfoPanel"'
           assert needle in s
@@ -99,7 +99,7 @@ jobs:
           .wrapper, .wrapper.narrow, .wrapper.collapsed {
             display: flex; align-items: center; justify-content: center;
             width: 100vw; height: var(--mfvh); min-height: 0;
-            box-sizing: border-box; padding: 0; margin: 0; background: #000;
+            box-sizing: border-box; padding: 0; margin: 0; background: #fff;
             overflow: hidden;
           }
           .controls, #alt-language-menu, .info-panel-overlay { display: none !important; }
@@ -109,7 +109,7 @@ jobs:
             min-width: 0; min-height: 0; margin: 0;
           }
           #svg-wrapper > .svg-overlay { position: absolute; inset: 0; }
-          #graphics-credit { font-size: 10px; bottom: 5px; left: 5px; }
+          #graphics-credit { color: #444; font-size: 10px; bottom: 5px; left: 5px; }
 
           #minute-scale text[fill="#86C7A6"] { filter: drop-shadow(0 0 1.2px rgba(134,199,166,.55)); }
           /* Enamel and aged brass, matching the original shapes. */
@@ -148,6 +148,48 @@ jobs:
           assert s.count(old) == 1
           s = s.replace(old, old + ' [attr.data-phase-deg]="moonPhase"')
           p.write_text(s, encoding='utf-8')
+          # V10: keep the 60px Roman type but inset its baseline by 10 SVG units.
+          p = Path('src/app/app.component.html')
+          s = p.read_text(encoding='utf-8')
+          import re
+          old = re.search(r'(<path id="timeTextPath" d=")([^"]+)', s)
+          assert old
+          new_path = re.sub(r'-?\d+\.\d+', lambda m: format(float(m.group()) * 211 / 221, '.3f'), old.group(2))
+          s = s[:old.start(2)] + new_path + s[old.end(2):]
+          # Enlarge the symbols around their own anchors, not around the dial centre.
+          assert '<g transform="scale(0.4)">' in s
+          s = s.replace('<g transform="scale(0.4)">', '<g transform="scale(0.8)">', 1)
+          old = '<use href="#hourAngleStarData" class="hourAngleStarSymbol"/>'
+          assert s.count(old) == 1
+          s = s.replace(old, '<use href="#hourAngleStarData" class="hourAngleStarSymbol" transform="translate(193 0) scale(2) translate(-193 0)"/>')
+          old = '<circle cx="0" cy="0" r="12" fill="black"/>'
+          assert s.count(old) == 1
+          s = s.replace(old, '<g id="moon-disc-v10" transform="scale(2)">' + old)
+          old = 'class="moonSunlit"/>'
+          assert s.count(old) == 1
+          s = s.replace(old, old + '</g>')
+          s = s.replace('r="12" class="moonSphere"', 'r="24" class="moonSphere"')
+          s = s.replace('r="16" class="moon-ring-edge"', 'r="32" class="moon-ring-edge"').replace('r="15" class="moon-ring"', 'r="30" class="moon-ring"')
+          # Original event inscriptions were encoded with special custom glyphs.
+          # Keep Horologium for ordinary letters and use Cinzel only for missing Turkish glyphs.
+          for old, new in [('ɐɑɒɓɔ','GÜN DOĞUMU'), ('ɜɝɞɟɠɡ','ŞAFAK'), ('ɕɖɗɘəɚɛ','GÜN BATIMI'), ('ɢɣɤɥɦɧɨɩɪɫɬ','ALACAKARANLIK')]:
+              assert old in s
+              s = s.replace(old, new)
+          # Keep longer sunrise/sunset labels centered on their existing curved paths.
+          s = s.replace('>GÜN DOĞUMU</tspan>', ' letter-spacing="-0.35">GÜN DOĞUMU</tspan>')
+          s = s.replace('>GÜN BATIMI</tspan>', ' letter-spacing="-0.35">GÜN BATIMI</tspan>')
+          # Translate the alternate historical dial labels as well.
+          s = s.replace('SOL&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;NOCTIS', 'GECE GÜNEŞİ')
+          s = re.sub(r'CIRCVLVS(?:&nbsp;)+AEQVINOCTII', 'EKVATOR', s)
+          s = re.sub(r'CIRCVLVS(?:&nbsp;)+CANCRI', 'YENGEÇ DÖNENCESİ', s)
+          s = re.sub(r'CIRCVLVS(?:&nbsp;)+CAPRICORNI', 'OĞLAK DÖNENCESİ', s)
+          p.write_text(s, encoding='utf-8')
+          p = Path('src/app/app.component.scss')
+          with p.open('a', encoding='utf-8') as f:
+              f.write('\n.eventText, .latitude-text { font-family: Horologium, Cinzel, Georgia, serif; }\n')
+          p = Path('src/styles.scss')
+          with p.open('a', encoding='utf-8') as f:
+              f.write('\nhtml, body { background-color: #fff !important; }\n')
           PYTHON_PATCH
           mkdir -p src/assets/fonts
           curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf' -o src/assets/fonts/Cinzel.ttf
@@ -162,7 +204,7 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx ng build --configuration production --localize=false --base-href /orloj-noyan/
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, RAHMİ, SILA and NOYAN inscriptions at 120-degree intervals, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), enlarged Roman numerals, darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, RAHMİ, SILA and NOYAN inscriptions at 120-degree intervals, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), enlarged Roman numerals, darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, white screensaver background, inset Roman numerals, uniform uncompressed minute glyphs, doubled hand/star/moon symbols, Turkish event inscriptions, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
@@ -221,6 +263,15 @@ jobs:
            try{
              // Real time (no mocked browser clock): 3 minutes, including minute rollovers.
              const live=await open(browser); const first=await read(live); const seen=new Set();
+             const design=await live.evaluate(async()=>{
+               await document.fonts.ready;
+               const nums=[...document.querySelectorAll('#minute-scale text')];
+               return {sizes:[...new Set(nums.map(n=>getComputedStyle(n).fontSize))], families:[...new Set(nums.map(n=>getComputedStyle(n).fontFamily))], compressed:nums.some(n=>n.hasAttribute('textLength')), background:getComputedStyle(document.querySelector('.wrapper')).backgroundColor, moon:document.getElementById('moon-disc-v10').getAttribute('transform'), labels:[...document.querySelectorAll('.eventText')].map(n=>n.textContent.trim()), roman:document.getElementById('timeTextPath').getAttribute('d')};
+             });
+             assert.deepEqual(design.sizes,['29px']); assert.equal(design.families.length,1); assert.equal(design.compressed,false);
+             assert.equal(design.background,'rgb(255, 255, 255)'); assert.equal(design.moon,'scale(2)');
+             for(const label of ['GÜN DOĞUMU','ŞAFAK','GÜN BATIMI','ALACAKARANLIK']) assert.ok(design.labels.includes(label),label);
+             assert.ok(design.roman.includes('-211.000')); console.log('PASS V11 design',JSON.stringify(design));
              for(let i=0;i<180;i++){await live.waitForTimeout(1000);const s=await read(live);verifyClock(s,'live '+i,1);seen.add(s.white[0]);}
              const last=await read(live);assert.ok(seen.size>=50,'real-time seconds coverage');
              for(const k of ['hand','zodiac','sun','moon']) assert.notEqual(first[k],last[k],'live '+k+' moves');
