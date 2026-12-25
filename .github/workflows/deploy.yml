@@ -1,0 +1,130 @@
+name: Orloj Istanbul
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: orloj-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Original Orloj source (pinned revision)
+        uses: actions/checkout@v4
+        with:
+          repository: kshetline/prague-clock
+          ref: 09421b65c8331459f665417277bc0d0ecdaa169f
+          persist-credentials: false
+      - name: Apply Istanbul and dial modifications
+        run: |
+          python3 - <<'PYTHON_PATCH'
+          from pathlib import Path
+
+
+          def replace(path, old, new):
+              p = Path(path)
+              text = p.read_text(encoding='utf-8')
+              assert old in text, f'Upstream source changed: {path}: {old[:80]}'
+              p.write_text(text.replace(old, new, 1), encoding='utf-8')
+
+          p = Path('src/app/app.component.ts')
+          s = p.read_text(encoding='utf-8')
+          s = s.replace('Prague, CZE', 'Istanbul, TUR').replace('50.0870', '41.0082').replace('14.4185', '28.9784').replace('Europe/Prague', 'Europe/Istanbul')
+          s = s.replace('  background: \'#4D4D4D\',', "  background: '#000000',").replace('  collapsed: false,', '  collapsed: true,').replace('  disableDst: true,', '  disableDst: false,')
+          s = s.replace('    settings = settings ?? defaultSettings;', '    settings = defaultSettings; // Fixed Istanbul display: ignore saved locations.')
+          s = s.replace('59999 - Date.now() % 60000', '60000 - Date.now() % 60000 + 20')
+          s = s.replace('  outerRingAngle = 0;', '''  outerRingAngle = 0;
+            minuteAngle = 0;
+            minuteGlyph = '0';''')
+          s = s.replace('    const wt = date.wallTime;\n    const dateLocal', '''    const wt = date.wallTime;
+              const minute = wt.minute;
+              this.minuteAngle = minute * 6;
+              // Use the original outer-ring glyph for 1–24; for larger numbers,
+              // combine the original single-digit glyphs and the font's zero.
+              const digit = (n: string): string => n === '0' ? '0' : String.fromCharCode(0x26F + Number(n));
+              this.minuteGlyph = minute >= 1 && minute <= 24 ? String.fromCharCode(0x26F + minute) :
+                String(minute).split('').map(digit).join('');
+              const dateLocal''', 1)
+          # Explicitly update once after init even if initial track-time set the time before initialization.
+          s = s.replace('    this.setNow();\n    this.placeName = placeName;', '    this.setNow();\n    this.updateTime(true);\n    this.placeName = placeName;')
+          assert 'this.minuteAngle = minute * 6;' in s
+          p.write_text(s, encoding='utf-8')
+
+          p = Path('src/app/app.component.html')
+          s = p.read_text(encoding='utf-8')
+          start = s.index('            <g *ngIf="!self.southern" id="outerRingNumbers"')
+          end = s.index('          </g>', start)
+          s = s[:start] + s[end:]
+          # Draw on upper SVG, above all hands, without rotating with the removed Bohemian hour ring.
+          needle = '      </g>\n    </svg>\n  </div>\n\n  <div *ngIf="showInfoPanel"'
+          assert needle in s
+          s = s.replace(needle, '''        <g [attr.transform]="rotate(minuteAngle)" aria-label="Minute indicator">
+                    <text x="0" y="-260.5" class="outerRingText" style="font-family: Horologium; font-size: 54px;">{{ minuteGlyph }}</text>
+                  </g>
+                </g>
+              </svg>
+            </div>
+
+            <div *ngIf="showInfoPanel"''', 1)
+          needle = '          <g id="eventLabels">'
+          assert needle in s
+          s = s.replace(needle, needle + '''
+                      <text x="0" y="-91" class="eventText" style="font-family: Horologium; font-size: 13px; letter-spacing: 0.4px;">NOYAN</text>''', 1)
+          s = s.replace('<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '<div id="graphics-credit">Original SVG: Jan Tošovský (CC BY 3.0) · Software: Kerry Shetline (MIT) · Istanbul modification: Orloj Noyan</div>')
+          p.write_text(s, encoding='utf-8')
+
+          p = Path('src/app/app.component.scss')
+          with p.open('a', encoding='utf-8') as f:
+              f.write('''
+          /* Fixed Istanbul screensaver layout */
+          .wrapper, .wrapper.narrow, .wrapper.collapsed {
+            display: flex; align-items: center; justify-content: center;
+            width: 100vw; height: var(--mfvh); min-height: 0;
+            box-sizing: border-box; padding: 0; margin: 0; background: #000;
+            overflow: hidden;
+          }
+          .controls, #alt-language-menu, .info-panel-overlay { display: none !important; }
+          #svg-wrapper { position: relative; flex: none; align-self: center; }
+          #svg-wrapper > svg {
+            display: block; width: min(100vw, var(--mfvh)); height: min(100vw, var(--mfvh));
+            min-width: 0; min-height: 0; margin: 0;
+          }
+          #svg-wrapper > .svg-overlay { position: absolute; inset: 0; }
+          #graphics-credit { font-size: 10px; bottom: 5px; left: 5px; }
+          ''')
+
+          p = Path('src/index.html')
+          s = p.read_text(encoding='utf-8').replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj – Istanbul / Noyan')
+          p.write_text(s, encoding='utf-8')
+          PYTHON_PATCH
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '16'
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npx ng build --configuration production --localize=false --base-href /orloj-noyan/
+          cp LICENSE.md dist/prague-clock/LICENSE.md
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, outer ring minute indication, NOYAN inscription and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          touch dist/prague-clock/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/prague-clock
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        
