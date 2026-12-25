@@ -1,4 +1,4 @@
-name: Orloj Istanbul
+name: Build and deploy Orloj Istanbul
 on:
   push:
     branches: [main]
@@ -8,8 +8,8 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: orloj-pages
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -130,10 +130,16 @@ jobs:
           p = Path('src/index.html')
           s = p.read_text(encoding='utf-8').replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj – Istanbul / Noyan')
           p.write_text(s, encoding='utf-8')
+          p = Path('src/app/app.component.html')
+          s = p.read_text(encoding='utf-8')
+          old = '<path id="moonSunlit" [attr.d]="sunlitMoonPath()"'
+          assert s.count(old) == 1
+          s = s.replace(old, old + ' [attr.data-phase-deg]="moonPhase"')
+          p.write_text(s, encoding='utf-8')
           PYTHON_PATCH
       - uses: actions/setup-node@v4
         with:
-          node-version: '16'
+          node-version: 16
       - name: Build
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -145,7 +151,7 @@ jobs:
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
       - name: Test clock in Chromium
         run: |
           mkdir -p /tmp/orloj-test /tmp/orloj-web
@@ -168,8 +174,9 @@ jobs:
               const read = () => page.evaluate(() => {
                 const attr = (id,name='transform') => document.getElementById(id)?.getAttribute(name);
                 const nums = [...document.querySelectorAll('#minute-scale text')];
-                return {hand:attr('hand'), zodiac:attr('ecliptic_positive_ecliptic'), sun:attr('sun_positive_sunBeamLargeSymbol_A'), moon:attr('moon_positive'), phase:attr('moonSunlit','d'), count:nums.length, white:nums.filter(n=>n.getAttribute('fill')==='#FFFFFF').map(n=>n.textContent.trim()), blue:nums.filter(n=>n.getAttribute('fill')==='#2F9DE7').map(n=>n.textContent.trim()), utc:Date.now()};
+                return {hand:attr('hand'), zodiac:attr('ecliptic_positive_ecliptic'), sun:attr('sun_positive_sunBeamLargeSymbol_A'), moon:attr('moon_positive'), phase:attr('moonSunlit','d'), phaseDeg:attr('moonSunlit','data-phase-deg'), count:nums.length, white:nums.filter(n=>n.getAttribute('fill')==='#FFFFFF').map(n=>n.textContent.trim()), blue:nums.filter(n=>n.getAttribute('fill')==='#2F9DE7').map(n=>n.textContent.trim()), utc:Date.now()};
               });
+              await page.waitForFunction(() => { const v = document.getElementById('moonSunlit')?.getAttribute('data-phase-deg'); return v !== null && v !== undefined && Math.abs(Number(v)-195.58)<1; });
               const a = await read();
               assert.equal(a.count,60); assert.equal(a.white.length,1);
               assert.equal(Number(a.white[0]),new Date(a.utc).getUTCSeconds() || 60);
@@ -179,12 +186,23 @@ jobs:
               const expected = (t.getUTCHours()+t.getUTCMinutes()/60)*15-180;
               assert.ok(Math.abs(((angle(a.hand)-expected+540)%360)-180)<0.3,'Istanbul hand angle');
               await page.clock.fastForward(3000);
+              await page.waitForFunction(prev => [...document.querySelectorAll('#minute-scale text[fill="#FFFFFF"]')].map(n=>n.textContent.trim()).join(',') !== prev, a.white.join(','));
               const b = await read(); assert.notDeepEqual(a.white,b.white,'second advances');
               await page.clock.fastForward(120000);
               const c = await read();
               for (const k of ['hand','zodiac','sun','moon']) { assert.ok(a[k] && c[k] && a[k]!==c[k],k+' advances'); }
               await page.clock.fastForward(21600000);
-              const d = await read(); assert.ok(a.phase && d.phase && a.phase!==d.phase,'lunar phase advances');
+              // Wait for both the astronomical model and Angular SVG rendering after the clock jump.
+              try { await page.waitForFunction(() => { const v = document.getElementById('moonSunlit')?.getAttribute('data-phase-deg'); return v !== null && v !== undefined && Math.abs(Number(v)-199.15)<1; }, null, {timeout:15000}); } catch (e) { console.error('Lunar update timeout', {a,c,after:await read()}); throw e; }
+              const d = await read();
+              console.log('Lunar diagnostics', {a,c,d});
+              assert.ok(Number.isFinite(Number(a.phaseDeg)) && Number.isFinite(Number(d.phaseDeg)), 'lunar angles available');
+              const phaseDelta = (Number(d.phaseDeg)-Number(a.phaseDeg)+360)%360;
+              assert.ok(phaseDelta>2 && phaseDelta<5, 'lunar phase angle advances by expected amount: '+phaseDelta);
+              const pathFor = phase => `M0 -12.0A12.0 12.0 0 0 ${phase<180?1:0} 0 12.0A${(Math.abs(Math.cos(phase*Math.PI/180))*12).toFixed(1)} 12.0 0 0 ${Math.floor(phase/90)%2} 0 -12.0`;
+              assert.equal(a.phase,pathFor(Number(a.phaseDeg)),'initial lunar SVG matches calculated phase');
+              assert.equal(d.phase,pathFor(Number(d.phaseDeg)),'advanced lunar SVG matches calculated phase');
+              assert.notEqual(a.phase,d.phase,'lunar SVG changes over six hours');
               console.log('PASS: minute/second ring, Istanbul hand angle, zodiac, Sun, Moon, lunar phase', {a,b,c,d});
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exit(1)});
