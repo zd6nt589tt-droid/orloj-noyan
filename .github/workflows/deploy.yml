@@ -135,12 +135,9 @@ jobs:
           .moonDark { fill: #15191D; }
           ''')
 
-          p = Path('src/styles.scss')
-          replace(p, '.timeText {\n  font-size: 50px;', '.timeText {\n  font-size: 60px;')
-
           p = Path('src/index.html')
           s = p.read_text(encoding='utf-8').replace('Pražský Orloj - Prague Astronomical Clock Simulator', 'Orloj – Istanbul / Noyan')
-          s = s.replace('</head>', '<style>@font-face { font-family: Cinzel; src: url(assets/fonts/Cinzel.ttf) format("truetype"); font-weight: 400 900; font-display: swap; }</style></head>')
+          s = s.replace('</head>', '<style>@font-face { font-family: Cinzel; src: url(assets/fonts/Cinzel.ttf) format("truetype"); font-weight: 400 900; font-display: block; }</style></head>')
           p.write_text(s, encoding='utf-8')
           p = Path('src/app/app.component.html')
           s = p.read_text(encoding='utf-8')
@@ -148,30 +145,12 @@ jobs:
           assert s.count(old) == 1
           s = s.replace(old, old + ' [attr.data-phase-deg]="moonPhase"')
           p.write_text(s, encoding='utf-8')
-          # V10: keep the 60px Roman type but inset its baseline by 10 SVG units.
+          # Restore original Roman numerals, hand, star and Moon geometry.
           p = Path('src/app/app.component.html')
           s = p.read_text(encoding='utf-8')
           import re
-          old = re.search(r'(<path id="timeTextPath" d=")([^"]+)', s)
-          assert old
-          new_path = re.sub(r'-?\d+\.\d+', lambda m: format(float(m.group()) * 211 / 221, '.3f'), old.group(2))
-          s = s[:old.start(2)] + new_path + s[old.end(2):]
-          # Enlarge the symbols around their own anchors, not around the dial centre.
-          assert '<g transform="scale(0.4)">' in s
-          s = s.replace('<g transform="scale(0.4)">', '<g transform="scale(0.8)">', 1)
-          old = '<use href="#hourAngleStarData" class="hourAngleStarSymbol"/>'
-          assert s.count(old) == 1
-          s = s.replace(old, '<use href="#hourAngleStarData" class="hourAngleStarSymbol" transform="translate(193 0) scale(2) translate(-193 0)"/>')
-          old = '<circle cx="0" cy="0" r="12" fill="black"/>'
-          assert s.count(old) == 1
-          s = s.replace(old, '<g id="moon-disc-v10" transform="scale(2)">' + old)
-          old = 'class="moonSunlit"/>'
-          assert s.count(old) == 1
-          s = s.replace(old, old + '</g>')
-          s = s.replace('r="12" class="moonSphere"', 'r="24" class="moonSphere"')
-          s = s.replace('r="16" class="moon-ring-edge"', 'r="32" class="moon-ring-edge"').replace('r="15" class="moon-ring"', 'r="30" class="moon-ring"')
           # Original event inscriptions were encoded with special custom glyphs.
-          # Keep Horologium for ordinary letters and use Cinzel only for missing Turkish glyphs.
+          # Use one Turkish-capable typeface for the entire inscription.
           for old, new in [('ɐɑɒɓɔ','GÜN DOĞUMU'), ('ɜɝɞɟɠɡ','ŞAFAK'), ('ɕɖɗɘəɚɛ','GÜN BATIMI'), ('ɢɣɤɥɦɧɨɩɪɫɬ','ALACAKARANLIK')]:
               assert old in s
               s = s.replace(old, new)
@@ -186,7 +165,7 @@ jobs:
           p.write_text(s, encoding='utf-8')
           p = Path('src/app/app.component.scss')
           with p.open('a', encoding='utf-8') as f:
-              f.write('\n.eventText, .latitude-text { font-family: Horologium, Cinzel, Georgia, serif; }\n')
+              f.write('\n.eventText, .eventText tspan, .latitude-text, .latitude-text tspan { font-family: Cinzel, serif !important; font-weight: 500 !important; font-variant: normal !important; }\n')
           p = Path('src/styles.scss')
           with p.open('a', encoding='utf-8') as f:
               f.write('\nhtml, body { background-color: #fff !important; }\n')
@@ -194,6 +173,19 @@ jobs:
           mkdir -p src/assets/fonts
           curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf' -o src/assets/fonts/Cinzel.ttf
           curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/OFL.txt' -o src/assets/fonts/Cinzel-OFL.txt
+      - name: Verify full Turkish glyph coverage in bundled Cinzel
+        run: |
+          python3 -m venv /tmp/orloj-fontcheck
+          /tmp/orloj-fontcheck/bin/pip install --disable-pip-version-check fonttools==4.55.3
+          /tmp/orloj-fontcheck/bin/python - <<'FONT_CHECK'
+          from fontTools.ttLib import TTFont
+          font = TTFont('src/assets/fonts/Cinzel.ttf')
+          cmap = font.getBestCmap()
+          required = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZabcçdefgğhıijklmnoöprsştuüvyzQWXqwx0123456789 '
+          missing = [c for c in required if ord(c) not in cmap or cmap[ord(c)] == '.notdef']
+          assert not missing, f'Cinzel missing required glyphs: {missing}'
+          print('PASS: all Turkish letters and digits present in bundled Cinzel')
+          FONT_CHECK
       - uses: actions/setup-node@v4
         with:
           node-version: 16
@@ -204,7 +196,7 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx ng build --configuration production --localize=false --base-href /orloj-noyan/
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, RAHMİ, SILA and NOYAN inscriptions at 120-degree intervals, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), enlarged Roman numerals, darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, white screensaver background, inset Roman numerals, uniform uncompressed minute glyphs, doubled hand/star/moon symbols, Turkish event inscriptions, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, RAHMİ, SILA and NOYAN inscriptions at 120-degree intervals, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, white screensaver background, uniform uncompressed minute glyphs, Turkish event inscriptions in Cinzel, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
@@ -264,14 +256,16 @@ jobs:
              // Real time (no mocked browser clock): 3 minutes, including minute rollovers.
              const live=await open(browser); const first=await read(live); const seen=new Set();
              const design=await live.evaluate(async()=>{
+               const faces = await document.fonts.load('500 20px Cinzel', 'ĞğÜüŞşİıÖöÇç GÜN DOĞUMU GÜN BATIMI ŞAFAK ALACAKARANLIK');
+               if (!faces.length || faces.some(f=>f.status!=='loaded')) throw new Error('Bundled Cinzel did not load');
                await document.fonts.ready;
                const nums=[...document.querySelectorAll('#minute-scale text')];
-               return {sizes:[...new Set(nums.map(n=>getComputedStyle(n).fontSize))], families:[...new Set(nums.map(n=>getComputedStyle(n).fontFamily))], compressed:nums.some(n=>n.hasAttribute('textLength')), background:getComputedStyle(document.querySelector('.wrapper')).backgroundColor, moon:document.getElementById('moon-disc-v10').getAttribute('transform'), labels:[...document.querySelectorAll('.eventText')].map(n=>n.textContent.trim()), roman:document.getElementById('timeTextPath').getAttribute('d')};
+               return {sizes:[...new Set(nums.map(n=>getComputedStyle(n).fontSize))], families:[...new Set(nums.map(n=>getComputedStyle(n).fontFamily))], compressed:nums.some(n=>n.hasAttribute('textLength')), background:getComputedStyle(document.querySelector('.wrapper')).backgroundColor, moon:document.getElementById('moon-disc-v10')!==null, eventFonts:[...document.querySelectorAll('.eventText, .eventText tspan')].map(n=>getComputedStyle(n).fontFamily), eventFontLoaded:document.fonts.check('500 20px Cinzel','GÜN DOĞUMU ŞAFAK'), romanSizes:[...new Set([...document.querySelectorAll('.timeText')].map(n=>getComputedStyle(n).fontSize))], labels:[...document.querySelectorAll('.eventText')].map(n=>n.textContent.trim()), roman:document.getElementById('timeTextPath').getAttribute('d')};
              });
              assert.deepEqual(design.sizes,['29px']); assert.equal(design.families.length,1); assert.equal(design.compressed,false);
-             assert.equal(design.background,'rgb(255, 255, 255)'); assert.equal(design.moon,'scale(2)');
+             assert.equal(design.background,'rgb(255, 255, 255)'); assert.equal(design.moon,false); assert.ok(design.eventFonts.every(f=>f.startsWith('Cinzel'))); assert.ok(design.eventFontLoaded); assert.deepEqual(design.romanSizes,['50px']);
              for(const label of ['GÜN DOĞUMU','ŞAFAK','GÜN BATIMI','ALACAKARANLIK']) assert.ok(design.labels.includes(label),label);
-             assert.ok(design.roman.includes('-211.000')); console.log('PASS V11 design',JSON.stringify(design));
+             assert.ok(design.roman.includes('-221.0')); console.log('PASS V13 design',JSON.stringify(design));
              for(let i=0;i<180;i++){await live.waitForTimeout(1000);const s=await read(live);verifyClock(s,'live '+i,1);seen.add(s.white[0]);}
              const last=await read(live);assert.ok(seen.size>=50,'real-time seconds coverage');
              for(const k of ['hand','zodiac','sun','moon']) assert.notEqual(first[k],last[k],'live '+k+' moves');
