@@ -37,8 +37,10 @@ jobs:
           s = s.replace('Prague, CZE', 'Istanbul, TUR').replace('50.0870', '41.0082').replace('14.4185', '28.9784').replace('Europe/Prague', 'Europe/Istanbul')
           s = s.replace('  background: \'#4D4D4D\',', "  background: '#000000',").replace('  collapsed: false,', '  collapsed: true,').replace('  disableDst: true,', '  disableDst: false,')
           s = s.replace('    settings = settings ?? defaultSettings;', '    settings = defaultSettings; // Fixed Istanbul display: ignore saved locations.')
-          s = s.replace('59999 - Date.now() % 60000', '60000 - Date.now() % 60000 + 20')
-          s = s.replace('  outerRingAngle = 0;', '  outerRingAngle = 0;\n  currentMinute = 60;')
+          s = s.replace('59999 - Date.now() % 60000', '1000 - Date.now() % 1000 + 20')
+          s = s.replace('  outerRingAngle = 0;', '  outerRingAngle = 0;\n  currentMinute = 60;\n  currentSecond = 60;')
+          s = s.replace('          this.setNow();\n          this.timeCheck = setTimeout', '          this.currentSecond = new Date().getUTCSeconds() || 60;\n          this.setNow();\n          this.timeCheck = setTimeout', 1)
+          assert 'this.currentSecond = new Date().getUTCSeconds() || 60;' in s
           old = '    const wt = date.wallTime;\n    const dateLocal'
           assert old in s
           s = s.replace(old, '    const wt = date.wallTime;\n    this.currentMinute = wt.minute || 60;\n    const dateLocal', 1)
@@ -55,17 +57,14 @@ jobs:
           # Fixed minute scale; normal decimal glyphs from the original font.
           ring = '<g id="minute-scale" aria-label="Minutes">'
           for i in range(1, 61):
-              ring += f"""<g transform="rotate({i*6})"><text x="0" y="-267" text-anchor="middle" textLength="{25 if i >= 10 else 13}" lengthAdjust="spacingAndGlyphs" style="font-family: Horologium, serif; font-size: 32px;" [attr.fill]="currentMinute === {i} ? '#2F9DE7' : '#FFECAE'">{i}</text></g>"""
+              ring += f"""<g transform="rotate({i*6})"><text x="0" y="-267" text-anchor="middle" textLength="{25 if i >= 10 else 13}" lengthAdjust="spacingAndGlyphs" style="font-family: Horologium, serif; font-size: 32px;" data-minute="{i}" [attr.fill]="currentSecond === {i} ? '#FFFFFF' : currentMinute === {i} ? '#2F9DE7' : '#FFECAE'">{i}</text></g>"""
           ring += '</g>'
           needle = '      </g>\n    </svg>\n  </div>\n\n  <div *ngIf="showInfoPanel"'
           assert needle in s
           s = s.replace(needle, ring + '\n' + needle, 1)
-          needle = '          <g id="eventLabels">'
-          assert needle in s
-          s = s.replace(needle, needle + '<path id="sila-path" d="M -132 -161 L -91 -111" class="textPath"/><text><textPath href="#sila-path" startOffset="50%" class="eventText"><tspan style="font-size: 13px;">SILA</tspan></textPath></text>', 1)
           needle = '        <g id="frontPart">'
           assert needle in s
-          s = s.replace(needle, '<path id="noyan-path" d="M 86.78 103.42 A 135 135 0 0 0 132.95 23.44" class="textPath"/><text><textPath href="#noyan-path" startOffset="50%" class="eventText"><tspan style="font-size: 13px;">NOYAN</tspan></textPath></text>' + needle, 1)
+          s = s.replace(needle, '<path id="noyan-path" d="M 68.88 73.87 A 101 101 0 0 0 98.41 22.72" class="textPath"/><text id="noyan-inscription" text-anchor="middle" fill="#FFDA63" style="font-family: Georgia, Times New Roman, serif; font-size: 13px; font-weight: normal; letter-spacing: 0.6px;"><textPath href="#noyan-path" startOffset="50%">NOYAN</textPath></text><path id="sila-path" d="M -98.41 22.72 A 101 101 0 0 0 -68.88 73.87" class="textPath"/><text id="sila-inscription" text-anchor="middle" fill="#FFDA63" style="font-family: Georgia, Times New Roman, serif; font-size: 13px; font-weight: normal; letter-spacing: 0.6px;"><textPath href="#sila-path" startOffset="50%">SILA</textPath></text>' + needle, 1)
           s = s.replace('<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '<div id="graphics-credit">Original SVG: Jan Tošovský (CC BY 3.0) · Software: Kerry Shetline (MIT) · Istanbul modification: Orloj Noyan</div>')
           # Painted enamel and warm brass gradients, no expensive noise filters.
           defs = """<radialGradient id="enamel-blue" gradientUnits="userSpaceOnUse" cx="-80" cy="-155" r="465">
@@ -84,6 +83,7 @@ jobs:
           assert marker in s
           a, b = s.split(marker, 1)
           s = a + marker + b.replace('<defs>', '<defs>' + overlay_defs, 1)
+          s = s.replace('<stop offset="0%" style="stop-color: rgb(255, 255, 255); stop-opacity: 0"/>', '<stop offset="0%" stop-color="#FFF4B1"/>', 1).replace('<stop offset="100%" style="stop-color: rgb(99, 99, 99); stop-opacity: 1"/>', '<stop offset="100%" stop-color="#E7A82C"/>', 1)
           s = s.replace('#4A374F', '#382D3B').replace('#A92237', '#852D37').replace('#C81B2F', '#B04442')
           p.write_text(s, encoding='utf-8')
 
@@ -122,6 +122,9 @@ jobs:
           .post-2018 .hourAngleStarSymbol, .post-2018 .sunBeamLargeSymbol,
           .post-2018 .sunBeamSmallSymbol { fill: url('#brass-overlay'); }
           .post-2018 #globe-host { filter: saturate(.8) brightness(.91); }
+          .post-2018 .handSymbol, .post-2018 .sunBeamLargeSymbol,
+          .post-2018 .sunBeamSmallSymbol { fill: #FFDA63; }
+          .post-2018 .leverRafieGolden { stroke: #FFDA63; }
           ''')
 
           p = Path('src/index.html')
@@ -138,8 +141,55 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx ng build --configuration production --localize=false --base-href /orloj-noyan/
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute scale, SILA and NOYAN inscriptions, enamel and aged brass palette, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, symmetric SILA and NOYAN inscriptions, bright gold hands and Sun, enamel and aged brass palette, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Test clock in Chromium
+        run: |
+          mkdir -p /tmp/orloj-test /tmp/orloj-web
+          ln -s "$PWD/dist/prague-clock" /tmp/orloj-web/orloj-noyan
+          python3 -m http.server 8765 --directory /tmp/orloj-web >/tmp/orloj-http.log 2>&1 &
+          cd /tmp/orloj-test
+          npm install --no-audit --no-fund playwright@1.51.1
+          npx playwright install --with-deps chromium
+          cat > test.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await chromium.launch({args:['--enable-unsafe-swiftshader']});
+            try {
+              const page = await browser.newPage({viewport:{width:900,height:900},timezoneId:'UTC'});
+              await page.clock.install({time:new Date('2026-12-25T03:40:00Z')});
+              await page.goto('http://127.0.0.1:8765/orloj-noyan/');
+              await page.locator('#minute-scale text').last().waitFor({state:'attached',timeout:60000});
+              await page.waitForFunction(() => document.querySelector('#hand')?.getAttribute('transform') && document.querySelector('#minute-scale text[fill="#2F9DE7"]'), null, {timeout:60000});
+              const read = () => page.evaluate(() => {
+                const attr = (id,name='transform') => document.getElementById(id)?.getAttribute(name);
+                const nums = [...document.querySelectorAll('#minute-scale text')];
+                return {hand:attr('hand'), zodiac:attr('ecliptic_positive_ecliptic'), sun:attr('sun_positive_sunBeamLargeSymbol_A'), moon:attr('moon_positive'), phase:attr('moonSunlit','d'), count:nums.length, white:nums.filter(n=>n.getAttribute('fill')==='#FFFFFF').map(n=>n.textContent.trim()), blue:nums.filter(n=>n.getAttribute('fill')==='#2F9DE7').map(n=>n.textContent.trim()), utc:Date.now()};
+              });
+              const a = await read();
+              assert.equal(a.count,60); assert.equal(a.white.length,1);
+              assert.equal(Number(a.white[0]),new Date(a.utc).getUTCSeconds() || 60);
+              assert.equal(Number(a.blue[0] || a.white[0]),new Date(a.utc).getUTCMinutes() || 60);
+              const angle = v => Number(v.match(/rotate\(([-+\d.eE]+)/)[1]);
+              const t = new Date(a.utc + 3*3600000);
+              const expected = (t.getUTCHours()+t.getUTCMinutes()/60)*15-180;
+              assert.ok(Math.abs(((angle(a.hand)-expected+540)%360)-180)<0.3,'Istanbul hand angle');
+              await page.clock.fastForward(3000);
+              const b = await read(); assert.notDeepEqual(a.white,b.white,'second advances');
+              await page.clock.fastForward(120000);
+              const c = await read();
+              for (const k of ['hand','zodiac','sun','moon']) { assert.ok(a[k] && c[k] && a[k]!==c[k],k+' advances'); }
+              await page.clock.fastForward(21600000);
+              const d = await read(); assert.ok(a.phase && d.phase && a.phase!==d.phase,'lunar phase advances');
+              console.log('PASS: minute/second ring, Istanbul hand angle, zodiac, Sun, Moon, lunar phase', {a,b,c,d});
+            } finally { await browser.close(); }
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node test.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/prague-clock
