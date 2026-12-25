@@ -13,6 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - name: Original Orloj source (pinned revision)
         uses: actions/checkout@v4
@@ -163,48 +164,68 @@ jobs:
           cat > test.cjs <<'JS'
           const { chromium } = require('playwright');
           const assert = require('node:assert/strict');
-          (async () => {
-            const browser = await chromium.launch({args:['--enable-unsafe-swiftshader']});
-            try {
-              const page = await browser.newPage({viewport:{width:900,height:900},timezoneId:'UTC'});
-              await page.clock.install({time:new Date('2026-12-25T03:40:00Z')});
-              await page.goto('http://127.0.0.1:8765/orloj-noyan/');
-              await page.locator('#minute-scale text').last().waitFor({state:'attached',timeout:60000});
-              await page.waitForFunction(() => document.querySelector('#hand')?.getAttribute('transform') && document.querySelector('#minute-scale text[fill="#2F9DE7"]'), null, {timeout:60000});
-              const read = () => page.evaluate(() => {
-                const attr = (id,name='transform') => document.getElementById(id)?.getAttribute(name);
-                const nums = [...document.querySelectorAll('#minute-scale text')];
-                return {hand:attr('hand'), zodiac:attr('ecliptic_positive_ecliptic'), sun:attr('sun_positive_sunBeamLargeSymbol_A'), moon:attr('moon_positive'), phase:attr('moonSunlit','d'), phaseDeg:attr('moonSunlit','data-phase-deg'), count:nums.length, white:nums.filter(n=>n.getAttribute('fill')==='#FFFFFF').map(n=>n.textContent.trim()), blue:nums.filter(n=>n.getAttribute('fill')==='#2F9DE7').map(n=>n.textContent.trim()), utc:Date.now()};
-              });
-              await page.waitForFunction(() => { const v = document.getElementById('moonSunlit')?.getAttribute('data-phase-deg'); return v !== null && v !== undefined && Math.abs(Number(v)-195.58)<1; });
-              const a = await read();
-              assert.equal(a.count,60); assert.equal(a.white.length,1);
-              assert.equal(Number(a.white[0]),new Date(a.utc).getUTCSeconds() || 60);
-              assert.equal(Number(a.blue[0] || a.white[0]),new Date(a.utc).getUTCMinutes() || 60);
-              const angle = v => Number(v.match(/rotate\(([-+\d.eE]+)/)[1]);
-              const t = new Date(a.utc + 3*3600000);
-              const expected = (t.getUTCHours()+t.getUTCMinutes()/60)*15-180;
-              assert.ok(Math.abs(((angle(a.hand)-expected+540)%360)-180)<0.3,'Istanbul hand angle');
-              await page.clock.fastForward(3000);
-              await page.waitForFunction(prev => [...document.querySelectorAll('#minute-scale text[fill="#FFFFFF"]')].map(n=>n.textContent.trim()).join(',') !== prev, a.white.join(','));
-              const b = await read(); assert.notDeepEqual(a.white,b.white,'second advances');
-              await page.clock.fastForward(120000);
-              const c = await read();
-              for (const k of ['hand','zodiac','sun','moon']) { assert.ok(a[k] && c[k] && a[k]!==c[k],k+' advances'); }
-              await page.clock.fastForward(21600000);
-              // Wait for both the astronomical model and Angular SVG rendering after the clock jump.
-              try { await page.waitForFunction(() => { const v = document.getElementById('moonSunlit')?.getAttribute('data-phase-deg'); return v !== null && v !== undefined && Math.abs(Number(v)-199.15)<1; }, null, {timeout:15000}); } catch (e) { console.error('Lunar update timeout', {a,c,after:await read()}); throw e; }
-              const d = await read();
-              console.log('Lunar diagnostics', {a,c,d});
-              assert.ok(Number.isFinite(Number(a.phaseDeg)) && Number.isFinite(Number(d.phaseDeg)), 'lunar angles available');
-              const phaseDelta = (Number(d.phaseDeg)-Number(a.phaseDeg)+360)%360;
-              assert.ok(phaseDelta>2 && phaseDelta<5, 'lunar phase angle advances by expected amount: '+phaseDelta);
-              const pathFor = phase => `M0 -12.0A12.0 12.0 0 0 ${phase<180?1:0} 0 12.0A${(Math.abs(Math.cos(phase*Math.PI/180))*12).toFixed(1)} 12.0 0 0 ${Math.floor(phase/90)%2} 0 -12.0`;
-              assert.equal(a.phase,pathFor(Number(a.phaseDeg)),'initial lunar SVG matches calculated phase');
-              assert.equal(d.phase,pathFor(Number(d.phaseDeg)),'advanced lunar SVG matches calculated phase');
-              assert.notEqual(a.phase,d.phase,'lunar SVG changes over six hours');
-              console.log('PASS: minute/second ring, Istanbul hand angle, zodiac, Sun, Moon, lunar phase', {a,b,c,d});
-            } finally { await browser.close(); }
+          const refs = [{"label":"hour-00","utc":"2026-12-25T03:40:10+00:00","sun":273.344307,"moon":108.927149,"phase":195.582842,"sidereal":87.654249},{"label":"hour-01","utc":"2026-12-25T04:40:10+00:00","sun":273.386739,"moon":109.561668,"phase":196.174929,"sidereal":102.69532},{"label":"hour-02","utc":"2026-12-25T05:40:10+00:00","sun":273.429172,"moon":110.195864,"phase":196.766692,"sidereal":117.736391},{"label":"hour-03","utc":"2026-12-25T06:40:10+00:00","sun":273.471605,"moon":110.829725,"phase":197.358121,"sidereal":132.777461},{"label":"hour-04","utc":"2026-12-25T07:40:10+00:00","sun":273.514038,"moon":111.46324,"phase":197.949202,"sidereal":147.818532},{"label":"hour-05","utc":"2026-12-25T08:40:10+00:00","sun":273.556471,"moon":112.096396,"phase":198.539925,"sidereal":162.859603},{"label":"hour-06","utc":"2026-12-25T09:40:10+00:00","sun":273.598905,"moon":112.729183,"phase":199.130279,"sidereal":177.900673},{"label":"hour-07","utc":"2026-12-25T10:40:10+00:00","sun":273.641338,"moon":113.361589,"phase":199.720251,"sidereal":192.941744},{"label":"hour-08","utc":"2026-12-25T11:40:10+00:00","sun":273.683772,"moon":113.993602,"phase":200.30983,"sidereal":207.982814},{"label":"hour-09","utc":"2026-12-25T12:40:10+00:00","sun":273.726206,"moon":114.625212,"phase":200.899006,"sidereal":223.023885},{"label":"hour-10","utc":"2026-12-25T13:40:10+00:00","sun":273.768641,"moon":115.256407,"phase":201.487767,"sidereal":238.064956},{"label":"hour-11","utc":"2026-12-25T14:40:10+00:00","sun":273.811075,"moon":115.887177,"phase":202.076102,"sidereal":253.106026},{"label":"hour-12","utc":"2026-12-25T15:40:10+00:00","sun":273.85351,"moon":116.517511,"phase":202.664002,"sidereal":268.147096},{"label":"hour-13","utc":"2026-12-25T16:40:10+00:00","sun":273.895945,"moon":117.147399,"phase":203.251454,"sidereal":283.188167},{"label":"hour-14","utc":"2026-12-25T17:40:10+00:00","sun":273.93838,"moon":117.776829,"phase":203.83845,"sidereal":298.229237},{"label":"hour-15","utc":"2026-12-25T18:40:10+00:00","sun":273.980815,"moon":118.405793,"phase":204.424978,"sidereal":313.270308},{"label":"hour-16","utc":"2026-12-25T19:40:10+00:00","sun":274.023251,"moon":119.034279,"phase":205.011028,"sidereal":328.311378},{"label":"hour-17","utc":"2026-12-25T20:40:10+00:00","sun":274.065686,"moon":119.662277,"phase":205.596591,"sidereal":343.352448},{"label":"hour-18","utc":"2026-12-25T21:40:10+00:00","sun":274.108122,"moon":120.289779,"phase":206.181656,"sidereal":358.393518},{"label":"hour-19","utc":"2026-12-25T22:40:10+00:00","sun":274.150558,"moon":120.916773,"phase":206.766215,"sidereal":13.434589},{"label":"hour-20","utc":"2026-12-25T23:40:10+00:00","sun":274.192995,"moon":121.543252,"phase":207.350257,"sidereal":28.475659},{"label":"hour-21","utc":"2026-12-26T00:40:10+00:00","sun":274.235431,"moon":122.169204,"phase":207.933773,"sidereal":43.516729},{"label":"hour-22","utc":"2026-12-26T01:40:10+00:00","sun":274.277868,"moon":122.794623,"phase":208.516755,"sidereal":58.557799},{"label":"hour-23","utc":"2026-12-26T02:40:10+00:00","sun":274.320305,"moon":123.419497,"phase":209.099192,"sidereal":73.598869},{"label":"hour-24","utc":"2026-12-26T03:40:10+00:00","sun":274.362742,"moon":124.043818,"phase":209.681076,"sidereal":88.639939},{"label":"day-7","utc":"2027-01-01T03:40:10+00:00","sun":280.476066,"moon":206.543777,"phase":286.067711,"sidereal":94.553807},{"label":"lunation","utc":"2027-01-23T16:24:12.976000+00:00","sun":303.428942,"moon":139.898818,"phase":196.469876,"sidereal":307.76138},{"label":"year","utc":"2027-12-25T03:40:10+00:00","sun":273.097265,"moon":242.053441,"phase":328.956176,"sidereal":87.416465},{"label":"season-03-00","utc":"2027-03-20T00:40:10+00:00","sun":359.182582,"moon":147.027213,"phase":147.844631,"sidereal":126.311368},{"label":"season-03-06","utc":"2027-03-20T06:40:10+00:00","sun":359.431016,"moon":150.630897,"phase":151.199881,"sidereal":216.557774},{"label":"season-03-12","utc":"2027-03-20T12:40:10+00:00","sun":359.679412,"moon":154.230549,"phase":154.551137,"sidereal":306.804179},{"label":"season-03-18","utc":"2027-03-20T18:40:10+00:00","sun":359.92777,"moon":157.824828,"phase":157.897058,"sidereal":37.050583},{"label":"season-06-00","utc":"2027-06-21T00:40:10+00:00","sun":89.462812,"moon":291.452927,"phase":201.990116,"sidereal":217.97677},{"label":"season-06-06","utc":"2027-06-21T06:40:10+00:00","sun":89.701319,"moon":294.414328,"phase":204.713009,"sidereal":308.223188},{"label":"season-06-12","utc":"2027-06-21T12:40:10+00:00","sun":89.939819,"moon":297.371081,"phase":207.431262,"sidereal":38.469605},{"label":"season-06-18","utc":"2027-06-21T18:40:10+00:00","sun":90.178312,"moon":300.323916,"phase":210.145604,"sidereal":128.716022},{"label":"season-09-00","utc":"2027-09-23T00:40:10+00:00","sun":179.781409,"moon":84.604882,"phase":264.823473,"sidereal":310.627774},{"label":"season-09-06","utc":"2027-09-23T06:40:10+00:00","sun":180.026014,"moon":88.055222,"phase":268.029208,"sidereal":40.874192},{"label":"season-09-12","utc":"2027-09-23T12:40:10+00:00","sun":180.270658,"moon":91.520963,"phase":271.250305,"sidereal":131.120611},{"label":"season-09-18","utc":"2027-09-23T18:40:10+00:00","sun":180.515341,"moon":95.002154,"phase":274.486813,"sidereal":221.367029},{"label":"season-12-00","utc":"2027-12-21T00:40:10+00:00","sun":268.895276,"moon":187.174018,"phase":278.278741,"sidereal":38.350633},{"label":"season-12-06","utc":"2027-12-21T06:40:10+00:00","sun":269.149836,"moon":190.610241,"phase":281.460405,"sidereal":128.597041},{"label":"season-12-12","utc":"2027-12-21T12:40:10+00:00","sun":269.40441,"moon":194.031916,"phase":284.627506,"sidereal":218.843451},{"label":"season-12-18","utc":"2027-12-21T18:40:10+00:00","sun":269.659,"moon":197.43909,"phase":287.78009,"sidereal":309.08986}];
+          const url = 'http://127.0.0.1:8765/orloj-noyan/';
+          const mod = x => (x%360+360)%360;
+          const err = (a,b) => Math.abs(mod(a-b+180)-180);
+          const angle = x => Number(x?.match(/rotate\(([-+\d.eE]+)/)?.[1]);
+          const near = (a,b,tol,label) => assert.ok(Number.isFinite(a)&&err(a,b)<tol,`${label}: actual=${a}, expected=${b}, tolerance=${tol}`);
+          const wheel = x => 90+mod(26.207*Math.cos(x*Math.PI/180)-x);
+          const pathFor = p => `M0 -12.0A12.0 12.0 0 0 ${p<180?1:0} 0 12.0A${(Math.abs(Math.cos(p*Math.PI/180))*12).toFixed(1)} 12.0 0 0 ${Math.floor(p/90)%2} 0 -12.0`;
+          const read = page => page.evaluate(() => {
+            const a=(id,key='transform')=>document.getElementById(id)?.getAttribute(key);
+            const nums=[...document.querySelectorAll('#minute-scale text')];
+            const by=c=>nums.filter(n=>n.getAttribute('fill')===c).map(n=>Number(n.textContent.trim()));
+            return {utc:Date.now(),hand:a('hand'),zodiac:a('ecliptic_positive_ecliptic'),sun:a('sun_positive_sunBeamLargeSymbol_A'),moon:a('moon_positive'),phase:Number(a('moonSunlit','data-phase-deg')),path:a('moonSunlit','d'),count:nums.length,blue:by('#2F9DE7'),white:by('#FFFFFF')};
+          });
+          const ready = page => page.waitForFunction(()=>document.querySelector('#minute-scale text[fill="#FFFFFF"]') && document.querySelector('#hand')?.getAttribute('transform') && document.getElementById('moonSunlit')?.hasAttribute('data-phase-deg'),null,{timeout:60000});
+          function verifyClock(s,label,slack=0){
+            assert.equal(s.count,60,label+' scale');
+            assert.equal(s.white.length,1,label+' white');
+            const valid=[];
+            for(let i=0;i<=slack;i++) valid.push(new Date(s.utc-i*1000));
+            assert.ok(valid.some(t=>{const m=t.getUTCMinutes()||60,sec=t.getUTCSeconds()||60;return s.white[0]===sec&&(m===sec?s.blue.length===0:s.blue.length===1&&s.blue[0]===m);}),label+' wrong minute/second '+JSON.stringify(s));
+            const t=new Date(s.utc+10800000);
+            near(angle(s.hand),(t.getUTCHours()+t.getUTCMinutes()/60)*15-180,0.35,label+' hand');
+          }
+          function verifyReference(s,r){
+            verifyClock(s,r.label,1);
+            near(angle(s.zodiac),r.sidereal,0.35,r.label+' sidereal');
+            near(angle(s.sun),wheel(r.sun),0.5,r.label+' Sun');
+            near(angle(s.moon),wheel(r.moon),0.5,r.label+' Moon');
+            near(s.phase,r.phase,0.5,r.label+' lunar phase');
+            assert.equal(s.path,pathFor(s.phase),r.label+' lunar drawing');
+            console.log('PASS',r.label,JSON.stringify(s));
+          }
+          async function open(browser,time){
+            const p=await browser.newPage({viewport:{width:900,height:900},timezoneId:'UTC'});
+            if(time) await p.clock.install({time:new Date(time)});
+            await p.goto(url); await ready(p); return p;
+          }
+          (async()=>{
+           const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+           try{
+             const p=await open(browser,refs[0].utc);
+             verifyReference(await read(p),refs[0]);
+             // Every second through a minute boundary, without reloading the clock.
+             for(let i=0;i<65;i++){await p.clock.runFor(1000);verifyClock(await read(p),'simulated second '+i,1);}
+             // Same page: 24 hourly checkpoints, including 6, 12, 18, 24 hours.
+             for(const r of refs.slice(1,25)){
+               await p.clock.setSystemTime(new Date(r.utc)); await p.clock.runFor(2500);
+               const s=await read(p); console.log('CHECK',r.label,JSON.stringify(s));verifyReference(s,r);
+             }
+             await p.close();
+             // Independent fresh loads on seasonal and longer-term dates.
+             for(const r of refs.slice(25)){
+               const q=await open(browser,r.utc); try{verifyReference(await read(q),r);}finally{await q.close();}
+             }
+             // Real time (no mocked browser clock): 3 minutes, including minute rollovers.
+             const live=await open(browser); const first=await read(live); const seen=new Set();
+             for(let i=0;i<180;i++){await live.waitForTimeout(1000);const s=await read(live);verifyClock(s,'live '+i,1);seen.add(s.white[0]);}
+             const last=await read(live);assert.ok(seen.size>=50,'real-time seconds coverage');
+             for(const k of ['hand','zodiac','sun','moon']) assert.notEqual(first[k],last[k],'live '+k+' moves');
+             await live.close(); console.log('PASS: 24 hourly checkpoints, seasonal/long-term references, 65 simulated seconds, 180 live seconds');
+           }finally{await browser.close();}
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           node test.cjs
