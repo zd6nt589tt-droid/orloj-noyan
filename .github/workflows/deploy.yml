@@ -1474,12 +1474,12 @@ jobs:
           # Direction labels as small reference marks inside horizon; actual clock digits independent.
           t=t.replace('<g id="hour-scale">','<g id="sky-directions" fill="#D7DDE3" opacity=".65" font-size="10" text-anchor="middle"><text x="0" y="-225">K</text><text x="225" y="3">D</text><text x="0" y="225">G</text><text x="-225" y="3">B</text></g><g id="hour-scale">',1)
           a=t.index('<p>Renk zemini:');b=t.index('</p>',a)+4
-          t=t[:a]+'''<p>V17.1: İstanbul yerel gökyüzü; merkez zenit, kenar geometrik ufuk. Kuzey üstte, doğu sağda (pusula yönü; yukarı bakılan klasik yıldız haritasının ayna yönü). Güneş, Ay ve yıldızlar ortak stereografik izdüşümde; atmosferik kırılma konumlara uygulanmaz. Gökyüzü rengi anlık Güneş yüksekliğine bağlı temsili palet. Yıldızlar HYG v4.1 J2000 koordinatları ve öz hareket, parlaklık ve B−V; alacakaranlık ve atmosferik sönüm yaklaşık modeldir. Işık kirliliği ve bulut yok varsayılır; Ay ışığı hesaba katılmaz. Ekran boyutuna göre en parlak 40/80/120/150 yıldız. Takımyıldız etiketleri Güneş geçişinin orta zamanındaki yönü, sembol alan ölçeği geçiş süresini temsil eder; sınır çizimleri değildir. Yılancı işareti modern ⛎ biçiminden uyarlanmış özel çizimdir. Türkiye filigranı Natural Earth 1:50m, kamu malı. HYG veri kaynağı: <a href="https://github.com/astronexus/HYG-Database">HYG v4.1</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Astronomy Engine 2.1.19 MIT.</p>'''+t[b:]
+          t=t[:a]+'''<p>V17.2: İstanbul yerel gökyüzü; merkez zenit, kenar geometrik ufuk. Kuzey üstte, doğu sağda (pusula yönü; yukarı bakılan klasik yıldız haritasının ayna yönü). Güneş, Ay ve yıldızlar ortak stereografik izdüşümde; atmosferik kırılma konumlara uygulanmaz. Gökyüzü rengi anlık Güneş yüksekliğine bağlı temsili palet. Yıldızlar HYG v4.1 J2000 koordinatları ve öz hareket, parlaklık ve B−V; alacakaranlık ve atmosferik sönüm yaklaşık modeldir. Işık kirliliği ve bulut yok varsayılır; Ay ışığı hesaba katılmaz. Ekran boyutuna göre en parlak 40/80/120/150 yıldız. Takımyıldız etiketleri Güneş geçişinin orta zamanındaki yönü, sembol alan ölçeği geçiş süresini temsil eder; sınır çizimleri değildir. Yılancı işareti modern ⛎ biçiminden uyarlanmış özel çizimdir. Türkiye filigranı Natural Earth 1:50m, kamu malı. HYG veri kaynağı: <a href="https://github.com/astronexus/HYG-Database">HYG v4.1</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Astronomy Engine 2.1.19 MIT.</p>'''+t[b:]
           t=t.replace('Renk kadranı sivil zamana göre ayrı bir katmandır.','Yıldız zamanı ilkbahar ekinoksu noktasının yerel saat açısıdır.')
           t=t.replace('<footer id="orloj-footer">','''<div id="star-detail" *ngIf="selectedStar" role="dialog" aria-label="Yıldız bilgisi"><button type="button" (click)="closeStar()" aria-label="Kapat">×</button><strong>{{selectedStar.name}}</strong><div>HIP {{selectedStar.hip || '—'}} · {{selectedStar.con || '—'}}</div><div>Görünür kadir: {{selectedStar.mag}}</div><div>Uzaklık: {{selectedStar.ly === null ? 'Bilinmiyor' : selectedStar.ly + ' ışık yılı'}}</div><div>Yükseklik: {{selectedStar.alt | number:'1.1-1'}}° · Azimut: {{selectedStar.az | number:'1.1-1'}}°</div><small>Seçildiği andaki konum</small></div><footer id="orloj-footer">''',1)
           p.write_text(t)
           p=Path('src/app/app.component.scss');t=p.read_text();t+='''
-          /* V17.1 live local sky */
+          /* V17.2 live local sky */
           #hour-scale text,#minute-scale text {font:600 30px Cinzel,Georgia,serif!important;fill:#fff;stroke:#16202a;stroke-width:.65px;paint-order:stroke fill;filter:none;}
           #minute-scale text[data-collision="true"]{filter:drop-shadow(0 0 2px white);}
           #scientific-sky{pointer-events:none;}
@@ -1492,7 +1492,7 @@ jobs:
           ''';p.write_text(t)
           p=Path('src/app/app.component.html');t=p.read_text();t=t.replace('<g id="scientific-sky" pointer-events="none">','<defs><clipPath id="local-horizon-clip"><circle r="291.5"/></clipPath></defs><g id="scientific-sky" pointer-events="none" clip-path="url(#local-horizon-clip)">',1);p.write_text(t)
 
-          # V17.1: use explicit HTML grid rows and verify period data separately from presentation.
+          # V17.2: use explicit HTML grid rows and verify period data separately from presentation.
           p=Path('src/app/app.component.html');t=p.read_text()
           a=t.index('<table id="iau-periods">');b=t.index('</table>',a)+len('</table>')
           t=t[:a]+'''<div id="iau-periods" role="table" [attr.data-count]="iauDisplay.length"><div class="iau-row" role="row"><strong role="columnheader">Takımyıldız</strong><strong role="columnheader">Giriş / çıkış</strong><strong role="columnheader">Gün</strong></div><div class="iau-row" role="row" *ngFor="let period of iauDisplay" [attr.data-code]="period.code" [attr.data-active]="period.code === activeConstellation"><span role="cell">{{period.name}} ({{period.code}})</span><span role="cell">{{period.entryText}}<br/>{{period.exitText}}</span><span role="cell">{{period.days}}</span></div></div>'''+t[b:]
@@ -1504,6 +1504,15 @@ jobs:
           p=Path('src/app/app.component.ts');t=p.read_text();needle='    this.iauDisplay=selected.map('
           assert t.count(needle)==1
           t=t.replace(needle,'    if(selected.length!==13) throw new Error("IAU period calculation: expected 13, got "+selected.length+"; codes="+this.iauPeriods.map(p=>p.code).join(","));\n'+needle,1);p.write_text(t)
+          # Render all thirteen fixed table rows with indexed bindings, without structural directives.
+          p=Path('src/app/app.component.html');t=p.read_text()
+          a=t.index('<div class="iau-row" role="row" *ngFor="let period of iauDisplay"');b=t.index('</div>',a)+len('</div>')
+          row=t[a:b].replace(' *ngFor="let period of iauDisplay"','')
+          rows=[]
+          for i in range(13):
+           r=row.replace('period.',f'iauDisplay[{i}]?.')
+           rows.append(r)
+          t=t[:a]+''.join(rows)+t[b:];p.write_text(t)
           PYTHON_PATCH
           mkdir -p src/assets/fonts
           curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf' -o src/assets/fonts/Cinzel.ttf
@@ -1602,7 +1611,7 @@ jobs:
              await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
              await page.waitForFunction(()=>document.getElementById('scientific-sun')?.getAttribute('data-alt')!=='-90'&&document.querySelector('#hour-scale text[visibility="visible"]'),null,{timeout:60000});
              await page.locator('#orloj-info summary').click();
-             await page.waitForFunction(()=>document.querySelectorAll('#iau-periods [data-code]').length===13,null,{timeout:15000}).catch(async e=>{console.error('IAU readiness',await page.locator('#iau-periods').evaluate(el=>el.outerHTML),errors);throw e;});
+             await page.waitForFunction(()=>document.getElementById('iau-periods')?.getAttribute('data-count')==='13'&&document.querySelectorAll('#iau-periods [data-code]').length===13,null,{timeout:15000}).catch(async e=>{console.error('IAU readiness',await page.locator('#iau-periods').evaluate(el=>el.outerHTML),errors);throw e;});
              const actual=await page.evaluate(()=>{
               const n=id=>document.getElementById(id), coords=id=>({alt:+n(id).getAttribute('data-alt'),az:+n(id).getAttribute('data-az'),vis:n(id).getAttribute('visibility'),xy:n(id).getAttribute('transform')});
               return {sun:coords('scientific-sun'),moon:coords('scientific-moon'),stars:[...document.querySelectorAll('#live-stars [data-star]')].map(x=>({id:+x.getAttribute('data-star'),alt:+x.getAttribute('data-alt'),az:+x.getAttribute('data-az'),xy:x.getAttribute('transform')})),bg:n('live-sky-background').getAttribute('fill'),watermark:n('turkey-watermark').getBBox().width,active:n('scientific-zodiac').getAttribute('data-constellation'),labels:[...document.querySelectorAll('#iau-periods [data-code]')].map(x=>({code:x.getAttribute('data-code'),text:x.textContent.trim(),days:x.lastElementChild.textContent.trim()})),periodCount:n('iau-periods').getAttribute('data-count'),nums:[...document.querySelectorAll('#hour-scale text,#minute-scale text')].map(x=>({fill:getComputedStyle(x).fill,font:getComputedStyle(x).fontSize,weight:getComputedStyle(x).fontWeight})),time:n('local-sidereal').textContent,oldStar:!!n('scientific-star'),oldMap:!!n('istanbul-world-map'),oldRays:!!n('civil-event-rays')};
