@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Noyan V17.3
+name: Build and deploy Orloj Noyan V17.5
 on:
   push:
     branches: [main]
@@ -1397,9 +1397,9 @@ jobs:
               const tick=Math.floor(now.getTime()/1000);
               if(tick===this.lastStarSecond)return;
               this.lastStarSecond=tick;
-              if(this.sunAltitude>=-3){this.visibleStars=[];return;}
-              // Illustrative limiting-magnitude model, not a prediction of individual eyesight.
-              const limit=Math.min(6.5,-1.5+(Math.min(18,-this.sunAltitude)-3)*8/15);
+              // Always show catalog stars above the horizon, including daylight.
+              // Catalog selection independent of daylight, not a naked-eye visibility prediction.
+              const limit=6.5;
               const width=Math.min(window.innerWidth,window.innerHeight);
               const cap=width<600?40:width<900?80:width<1500?120:150;
               const rad=Math.PI/180, years=(now.getTime()-Date.UTC(2000,0,1,12))/31557600000;
@@ -1464,7 +1464,7 @@ jobs:
           hours=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII']+list(map(str,range(13,25)))
           nums='<g id="hour-scale">'
           for i,label in enumerate(hours,1):
-           angle=math.radians((i-12)*15);nums+=f'<text data-hour="{i}" x="{252*math.sin(angle):.6f}" y="{-252*math.cos(angle):.6f}" text-anchor="middle" dominant-baseline="central" [attr.visibility]="currentHour === {i} ? \'visible\' : \'hidden\'">{label}</text>'
+           angle=math.radians((i-12)*15);nums+=f'<text data-hour="{i}" x="{188*math.sin(angle):.6f}" y="{-188*math.cos(angle):.6f}" text-anchor="middle" dominant-baseline="central" [attr.visibility]="currentHour === {i} ? \'visible\' : \'hidden\'">{label}</text>'
           nums+='</g>';t=t[:a]+nums+t[b:]
           a=t.index('<g id="minute-scale"');b=t.index('</g></g>',a)+8
           nums='<g id="minute-scale">'
@@ -1474,12 +1474,12 @@ jobs:
           # Direction labels as small reference marks inside horizon; actual clock digits independent.
           t=t.replace('<g id="hour-scale">','<g id="sky-directions" fill="#D7DDE3" opacity=".65" font-size="10" text-anchor="middle"><text x="0" y="-225">K</text><text x="225" y="3">D</text><text x="0" y="225">G</text><text x="-225" y="3">B</text></g><g id="hour-scale">',1)
           a=t.index('<p>Renk zemini:');b=t.index('</p>',a)+4
-          t=t[:a]+'''<p>V17.3: İstanbul yerel gökyüzü; merkez zenit, kenar geometrik ufuk. Kuzey üstte, doğu sağda (pusula yönü; yukarı bakılan klasik yıldız haritasının ayna yönü). Güneş, Ay ve yıldızlar ortak stereografik izdüşümde; atmosferik kırılma konumlara uygulanmaz. Gökyüzü rengi anlık Güneş yüksekliğine bağlı temsili palet. Yıldızlar HYG v4.1 J2000 koordinatları ve öz hareket, parlaklık ve B−V; alacakaranlık ve atmosferik sönüm yaklaşık modeldir. Işık kirliliği ve bulut yok varsayılır; Ay ışığı hesaba katılmaz. Ekran boyutuna göre en parlak 40/80/120/150 yıldız. Takımyıldız etiketleri Güneş geçişinin orta zamanındaki yönü, sembol alan ölçeği geçiş süresini temsil eder; sınır çizimleri değildir. Yılancı işareti modern ⛎ biçiminden uyarlanmış özel çizimdir. Türkiye filigranı Natural Earth 1:50m, kamu malı. HYG veri kaynağı: <a href="https://github.com/astronexus/HYG-Database">HYG v4.1</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Astronomy Engine 2.1.19 MIT.</p>'''+t[b:]
+          t=t[:a]+'''<p>V17.5: İstanbul yerel gökyüzü; merkez zenit, kenar geometrik ufuk. Kuzey üstte, doğu sağda (pusula yönü; yukarı bakılan klasik yıldız haritasının ayna yönü). Güneş, Ay ve yıldızlar ortak stereografik izdüşümde; atmosferik kırılma konumlara uygulanmaz. Gökyüzü rengi anlık Güneş yüksekliğine bağlı temsili palet. Yıldızlar HYG v4.1 J2000 koordinatları ve öz hareket, parlaklık ve B−V; alacakaranlık ve atmosferik sönüm yaklaşık modeldir. Işık kirliliği ve bulut yok varsayılır; Ay ışığı hesaba katılmaz. Ekran boyutuna göre en parlak 40/80/120/150 yıldız. Takımyıldız etiketleri Güneş geçişinin orta zamanındaki yönü, sembol alan ölçeği geçiş süresini temsil eder; sınır çizimleri değildir. Yılancı işareti modern ⛎ biçiminden uyarlanmış özel çizimdir. Türkiye filigranı Natural Earth 1:50m, kamu malı. HYG veri kaynağı: <a href="https://github.com/astronexus/HYG-Database">HYG v4.1</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Astronomy Engine 2.1.19 MIT.</p>'''+t[b:]
           t=t.replace('Renk kadranı sivil zamana göre ayrı bir katmandır.','Yıldız zamanı ilkbahar ekinoksu noktasının yerel saat açısıdır.')
           t=t.replace('<footer id="orloj-footer">','''<div id="star-detail" *ngIf="selectedStar" role="dialog" aria-label="Yıldız bilgisi"><button type="button" (click)="closeStar()" aria-label="Kapat">×</button><strong>{{selectedStar.name}}</strong><div>HIP {{selectedStar.hip || '—'}} · {{selectedStar.con || '—'}}</div><div>Görünür kadir: {{selectedStar.mag}}</div><div>Uzaklık: {{selectedStar.ly === null ? 'Bilinmiyor' : selectedStar.ly + ' ışık yılı'}}</div><div>Yükseklik: {{selectedStar.alt | number:'1.1-1'}}° · Azimut: {{selectedStar.az | number:'1.1-1'}}°</div><small>Seçildiği andaki konum</small></div><footer id="orloj-footer">''',1)
           p.write_text(t)
           p=Path('src/app/app.component.scss');t=p.read_text();t+='''
-          /* V17.3 live local sky */
+          /* V17.5 live local sky */
           #hour-scale text,#minute-scale text {font:600 30px Cinzel,Georgia,serif!important;fill:#fff;stroke:#16202a;stroke-width:.65px;paint-order:stroke fill;filter:none;}
           #minute-scale text[data-collision="true"]{filter:drop-shadow(0 0 2px white);}
           #scientific-sky{pointer-events:none;}
@@ -1492,7 +1492,7 @@ jobs:
           ''';p.write_text(t)
           p=Path('src/app/app.component.html');t=p.read_text();t=t.replace('<g id="scientific-sky" pointer-events="none">','<defs><clipPath id="local-horizon-clip"><circle r="291.5"/></clipPath></defs><g id="scientific-sky" pointer-events="none" clip-path="url(#local-horizon-clip)">',1);p.write_text(t)
 
-          # V17.3: use explicit HTML grid rows and verify period data separately from presentation.
+          # V17.5: use explicit HTML grid rows and verify period data separately from presentation.
           p=Path('src/app/app.component.html');t=p.read_text()
           a=t.index('<table id="iau-periods">');b=t.index('</table>',a)+len('</table>')
           t=t[:a]+'''<div id="iau-periods" role="table" [attr.data-count]="iauDisplay.length"><div class="iau-row" role="row"><strong role="columnheader">Takımyıldız</strong><strong role="columnheader">Giriş / çıkış</strong><strong role="columnheader">Gün</strong></div><div class="iau-row" role="row" *ngFor="let period of iauDisplay" [attr.data-code]="period.code" [attr.data-active]="period.code === activeConstellation"><span role="cell">{{period.name}} ({{period.code}})</span><span role="cell">{{period.entryText}}<br/>{{period.exitText}}</span><span role="cell">{{period.days}}</span></div></div>'''+t[b:]
@@ -1531,6 +1531,94 @@ jobs:
            expr=f'exactZodiac[{i}]';r=row.replace('sign.',expr+'?.').replace('<g ',f'<g [attr.display]="{expr} ? null : \'none\'" ',1);rows.append(r)
           t=t[:a]+''.join(rows)+t[b:]
           p.write_text(t)
+          # V17.5: independent time rings, all-day stars, revised palette and accessible Turkish text.
+          p=Path('src/app/app.component.ts');t=p.read_text()
+          old="[[-18,'080B12'],[-15,'111624'],[-12,'1B233B'],[-9,'293C60'],[-6,'485C83'],[-3,'946878'],[0,'C18A69'],[3,'C2A080'],[10,'7894A1'],[30,'527D91'],[60,'789BAA']]"
+          new="[[-18,'111D39'],[-15,'172746'],[-12,'24375B'],[-9,'374D78'],[-6,'566B99'],[-3,'A17C9D'],[0,'E5A37E'],[3,'E8BE9B'],[6,'A9CDEB'],[10,'83C5F2'],[25,'56B0EE'],[45,'429EE7'],[70,'328BDA']]"
+          assert old in t;t=t.replace(old,new).replace("skyColour = '#080B12'", "skyColour = '#111D39'")
+          p.write_text(t)
+          p=Path('src/app/app.component.html');t=p.read_text()
+          a=t.index('<g id="minute-scale"');b=t.index('</g>',a)+4
+          nums=''
+          for kind,radius,prop in [('minute',255,'currentMinute'),('second',222,'currentSecond')]:
+           nums+=f'<g id="{kind}-scale">'
+           for i in range(1,61):
+            angle=math.radians(i*6)
+            nums+=f'<text data-{kind}="{i}" x="{radius*math.sin(angle):.6f}" y="{-radius*math.cos(angle):.6f}" text-anchor="middle" dominant-baseline="central" [attr.visibility]="{prop} === {i} ? \'visible\' : \'hidden\'">{i}</text>'
+           nums+='</g>'
+          t=t[:a]+nums+t[b:]
+          t=t.replace('GÜNEŞ · {{activeConstellationName}} · {{activeConstellationDays}} GÜN','GÜNEŞ · {{activeConstellationName}} · TOPLAM {{activeConstellationDays}} GÜN<br/>KALAN {{remainingConstellationDays}} GÜN')
+          t=t.replace('alacakaranlık ve atmosferik sönüm yaklaşık modeldir.', 'Atmosferik sönüm yaklaşık modeldir. Yıldızlar gündüz de astronomik konumlarında gösterilir; bu, çıplak gözle görülebilecekleri anlamına gelmez.')
+          t=t.replace('sembol alan ölçeği geçiş süresini temsil eder','sembolün çizim ölçeği toplam geçiş süresinin kareköküyle orantılıdır; farklı glif biçimleri nedeniyle gerçek mürekkep alanları birebir karşılaştırılamaz')
+          t=t.replace('>Gün</strong>','>Toplam gün</strong>')
+          t=t.replace('Aktif geçiş: {{activeConstellationName}}; kalan {{remainingConstellationDays}} gün.', 'Aktif geçiş: {{activeConstellationName}}; toplam {{activeConstellationDays}} gün, kalan {{remainingConstellationDays}} gün. Toplam süre girişten çıkışa kadar geçen süredir.')
+          t=t.replace('Sembol boyu stereografik yerel ölçekle orantılıdır;', 'Sembol çizim ölçeği toplam geçiş süresinin kareköküyle orantılıdır;').replace('Yılancı için IAU kısaltması Oph kullanılır.', 'Yılancı (Oph) özel bir glifle gösterilir.')
+          t=t.replace('<g id="live-stars" [attr.data-count]', '<g id="live-stars" [attr.opacity]="sunAltitude > 0 ? 0.85 : 1" [attr.data-count]')
+          p.write_text(t)
+          p=Path('src/app/app.component.scss');t=p.read_text();t+='''
+          #hour-scale text,#minute-scale text,#second-scale text {font:600 30px Cinzel,Georgia,serif!important;stroke:#17283a;stroke-width:1.1px;paint-order:stroke fill;filter:none;}
+          #hour-scale text {fill:#FFFFFF;}
+          #minute-scale text {fill:#FFDA65;}
+          #second-scale text {fill:#A5F5D3;}
+          #live-stars circle:first-child {stroke:#26384c;stroke-width:.55px;}
+          #orloj-info section,#orloj-info section * {font-family:system-ui,Arial,sans-serif!important;text-transform:none!important;font-variant:normal!important;}
+          #orloj-info section {font-size:12px;line-height:1.45;}
+          #orloj-footer {flex-basis:100px;}
+          ''';p.write_text(t)
+
+          p=Path('src/app/app.component.ts');t=p.read_text()
+          a=t.index('  private altitudeColour(');b=t.index('  // Apparent geocentric Sun',a)
+          t=t[:a]+"""  hourInk='#FFFFFF'; minuteInk='#FFB0BE'; secondInk='#C6B5FF';
+            private linearRGB(hex:string):number[] {
+              return [1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);});
+            }
+            private hexRGB(rgb:number[]):string {
+              return '#'+rgb.map(v=>{v=Math.max(0,Math.min(1,v));return Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055)).toString(16).padStart(2,'0');}).join('').toUpperCase();
+            }
+            private luminance(rgb:number[]):number{return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];}
+            private altitudeColour(alt:number):string {
+              // Preetham et al. (1999), Appendix A.2: zenith CIE xy, clear sky T=2.5.
+              // Below horizon: frozen horizon chromaticity with illustrative luminance fade, NOT a physical twilight model.
+              const T=2.5, q=(90-Math.max(0,Math.min(90,alt)))*Math.PI/180,q2=q*q,q3=q2*q;
+              const x=(.00165*q3-.00374*q2+.00208*q)*T*T+(-.02902*q3+.06377*q2-.03202*q+.00394)*T+(.11693*q3-.21196*q2+.06052*q+.25885);
+              const y=(.00275*q3-.00610*q2+.00316*q)*T*T+(-.04214*q3+.08970*q2-.04153*q+.00515)*T+(.15346*q3-.26756*q2+.06669*q+.26688);
+              const X=x/y,Z=(1-x-y)/y;
+              const rgb=[3.2406*X-1.5372-.4986*Z,-.9689*X+1.8758+.0415*Z,.0557*X-.2040+1.0570*Z];
+              // Screen exposure normalization (not absolute luminance), peak linear channel .82.
+              const peak=Math.max(...rgb),day=rgb.map(v=>Math.max(0,v)/peak*.82);
+              if(alt>=0)return this.hexRGB(day);
+              const fade=Math.pow(10,Math.max(-18,alt)/5),floor=this.linearRGB('#111D39');
+              return this.hexRGB(day.map((v,i)=>floor[i]+(v-floor[i])*fade));
+            }
+            private updateTimeInk():void {
+              const bg=this.luminance(this.linearRGB(this.skyColour));
+              const end=(1.05/(bg+.05)>=(bg+.05)/.05)?1:0;
+              const ratio=(rgb:number[])=>{const l=this.luminance(rgb);return (Math.max(l,bg)+.05)/(Math.min(l,bg)+.05);};
+              const adapt=(hex:string)=>{const base=this.linearRGB(hex);let lo=0,hi=1;
+                if(ratio(base)>=4.5 && (this.luminance(base)>bg)===(end===1))return hex;
+                for(let i=0;i<20;i++){const m=(lo+hi)/2;const c=base.map(v=>v+(end-v)*m);if(ratio(c)>=4.55)hi=m;else lo=m;}
+                return this.hexRGB(base.map(v=>v+(end-v)*hi));
+              };
+              this.hourInk=end===1?'#FFFFFF':'#000000';
+              this.minuteInk=adapt(end===1?'#FF9EAD':'#841F32');
+              this.secondInk=adapt(end===1?'#D3B9FF':'#492C80');
+            }
+
+          """+t[b:]
+          t=t.replace('this.skyColour=this.altitudeColour(sp.altitude);','this.skyColour=this.altitudeColour(sp.altitude);this.updateTimeInk();')
+          p.write_text(t)
+          p=Path('src/app/app.component.html');t=p.read_text()
+          for k in ('hour','minute','second'):
+           t=t.replace('<g id="'+k+'-scale">','<g id="'+k+'-scale" [style.color]="'+k+'Ink">')
+          import re
+          t,n=re.subn(r"\[attr.fill\]=\x22exactZodiac\[\d+\]\?\.code === activeConstellation \? .*?\x22",'fill="#FFDA63"',t);assert n==13,n
+          t=t.replace('Gökyüzü rengi anlık Güneş yüksekliğine bağlı temsili palet.', 'Gündüz zenit rengi: Preetham (1999) CIE xy modeli, T=2,5, sRGB ekran pozlaması. Ufuk altında renk fiziksel model değildir; ufuk renginden gece tabanına yaklaşık parlaklık geçişidir.')
+          p.write_text(t)
+          p=Path('src/app/app.component.scss');t=p.read_text();t+="""
+          #hour-scale text,#minute-scale text,#second-scale text {fill:currentColor!important;stroke:none;}
+          #scientific-zodiac > g,#scientific-zodiac > g[data-active="true"] {fill:#FFDA63;filter:drop-shadow(0 0 1.5px rgba(255,218,99,.8));}
+          #scientific-sun .sunSphere {fill:#FFDA63;filter:drop-shadow(0 0 1.5px rgba(255,218,99,.8));}
+          """;p.write_text(t)
           PYTHON_PATCH
           mkdir -p src/assets/fonts
           curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf' -o src/assets/fonts/Cinzel.ttf
@@ -1632,7 +1720,7 @@ jobs:
              await page.waitForFunction(()=>document.getElementById('iau-periods')?.getAttribute('data-count')==='13'&&document.querySelectorAll('#iau-periods [data-code]').length===13,null,{timeout:15000}).catch(async e=>{console.error('IAU readiness',await page.locator('#iau-periods').evaluate(el=>el.outerHTML),errors);throw e;});
              const actual=await page.evaluate(()=>{
               const n=id=>document.getElementById(id), coords=id=>({alt:+n(id).getAttribute('data-alt'),az:+n(id).getAttribute('data-az'),vis:n(id).getAttribute('visibility'),xy:n(id).getAttribute('transform')});
-              return {sun:coords('scientific-sun'),moon:coords('scientific-moon'),stars:[...document.querySelectorAll('#live-stars [data-star]')].map(x=>({id:+x.getAttribute('data-star'),alt:+x.getAttribute('data-alt'),az:+x.getAttribute('data-az'),xy:x.getAttribute('transform')})),bg:n('live-sky-background').getAttribute('fill'),watermark:n('turkey-watermark').getBBox().width,active:n('scientific-zodiac').getAttribute('data-constellation'),labels:[...document.querySelectorAll('#iau-periods [data-code]')].map(x=>({code:x.getAttribute('data-code'),text:x.textContent.trim(),days:x.lastElementChild.textContent.trim()})),periodCount:n('iau-periods').getAttribute('data-count'),nums:[...document.querySelectorAll('#hour-scale text,#minute-scale text')].map(x=>({fill:getComputedStyle(x).fill,font:getComputedStyle(x).fontSize,weight:getComputedStyle(x).fontWeight})),time:n('local-sidereal').textContent,oldStar:!!n('scientific-star'),oldMap:!!n('istanbul-world-map'),oldRays:!!n('civil-event-rays')};
+              return {sun:coords('scientific-sun'),moon:coords('scientific-moon'),stars:[...document.querySelectorAll('#live-stars [data-star]')].map(x=>({id:+x.getAttribute('data-star'),alt:+x.getAttribute('data-alt'),az:+x.getAttribute('data-az'),xy:x.getAttribute('transform')})),bg:n('live-sky-background').getAttribute('fill'),watermark:n('turkey-watermark').getBBox().width,active:n('scientific-zodiac').getAttribute('data-constellation'),labels:[...document.querySelectorAll('#iau-periods [data-code]')].map(x=>({code:x.getAttribute('data-code'),text:x.textContent.trim(),days:x.lastElementChild.textContent.trim()})),periodCount:n('iau-periods').getAttribute('data-count'),nums:[...document.querySelectorAll('#hour-scale text,#minute-scale text,#second-scale text')].map(x=>({kind:x.parentElement.id,fill:getComputedStyle(x).fill,font:getComputedStyle(x).fontSize,weight:getComputedStyle(x).fontWeight})),time:n('local-sidereal').textContent,oldStar:!!n('scientific-star'),oldMap:!!n('istanbul-world-map'),oldRays:!!n('civil-event-rays')};
              });
              await page.locator('#orloj-info summary').click();
              for(const name of ['sun','moon']){
@@ -1646,10 +1734,10 @@ jobs:
              }
              assert.equal(actual.periodCount,'13',JSON.stringify({actual,errors}));assert.equal(actual.labels.length,13,JSON.stringify({labels:actual.labels,errors}));assert.deepEqual(actual.labels.map(x=>x.code).sort(),['Ari','Tau','Gem','Cnc','Leo','Vir','Lib','Sco','Oph','Sgr','Cap','Aqr','Psc'].sort());assert.ok(actual.labels.every(x=>Number(x.days.replace(',','.'))>0&&Number(x.days.replace(',','.'))<60),JSON.stringify(actual.labels));assert.ok(actual.time.match(/^\d\d:\d\d:\d\d$/));
              assert.ok(Math.abs(actual.watermark-29.15)<.02);assert.ok(!actual.oldStar&&!actual.oldMap&&!actual.oldRays);
-             assert.ok(actual.nums.every(n=>n.fill==='rgb(255, 255, 255)'&&n.font==='30px'&&n.weight==='600'));
+             const lum=c=>{const v=c.map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};const bgLum=lum(actual.bg.slice(1).match(/../g).map(x=>parseInt(x,16)));assert.ok(actual.nums.every(n=>{const f=lum(n.fill.match(/\d+/g).slice(0,3).map(Number));return (Math.max(f,bgLum)+.05)/(Math.min(f,bgLum)+.05)>=4.45&&n.font==='30px'&&n.weight==='600'}),JSON.stringify(actual.nums));assert.equal(await page.locator('#hour-scale text[visibility="visible"]').count(),1);assert.equal(await page.locator('#minute-scale text[visibility="visible"]').count(),1);assert.equal(await page.locator('#second-scale text[visibility="visible"]').count(),1);assert.ok(await page.locator('#scientific-zodiac [data-zodiac]').evaluateAll(xs=>xs.every(x=>getComputedStyle(x).fill==='rgb(255, 218, 99)')));
              assert.equal(actual.stars.length,Number(await page.locator('#live-stars').getAttribute('data-count')));assert.ok(actual.stars.length<=40);assert.ok(actual.stars.every(s=>s.alt>0));
-             if(ref.sun.alt>0)assert.equal(actual.stars.length,0);
-             if(ref.sun.alt<-18){assert.ok(actual.stars.length>=20,JSON.stringify({utc:ref.utc,rendered:actual.stars.length,computed:await page.locator('#live-stars').getAttribute('data-count'),errors}));assert.equal(actual.bg.toUpperCase(),'#080B12');
+             assert.ok(actual.stars.length>=20,`Expected catalog stars at ${ref.utc}`);
+             if(ref.sun.alt>0 || ref.sun.alt<-18){assert.ok(actual.stars.length>=20,JSON.stringify({utc:ref.utc,rendered:actual.stars.length,computed:await page.locator('#live-stars').getAttribute('data-count'),errors}));if(ref.sun.alt<-18)assert.ok(bgLum<.03);
               const star=page.locator('#live-stars [data-star]').first();await star.focus();await page.keyboard.press('Enter');await page.locator('#star-detail').waitFor();assert.ok((await page.locator('#star-detail').innerText()).includes('Görünür kadir'));await page.locator('#star-detail button').click();
              }
              assert.deepEqual(errors,[]);console.log('PASS Swiss Ephemeris topocentric and browser checks',ref.utc,actual.stars.length);await page.close();
