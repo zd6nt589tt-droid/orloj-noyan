@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V25
+name: Build and deploy Orloj Istanbul V28
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V25 modifications
+      - name: Apply Istanbul V28 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -53,7 +53,7 @@ jobs:
             private dayKey = '';
             private solarEntry = 0;
             private solarCode = '';
-            private observer = new AE.Observer(41.0082,28.9784,0);
+            private istRiseSetObserver = new AE.Observer(41.0082,28.9784,0);
             signs: {code:string, name:string, glyph:string, angle:number, boundary:number}[] = [];
             private signYear = -1;
             private signNames: {[key:string]:string} = {Ari:'Koç',Tau:'Boğa',Gem:'İkizler',Cnc:'Yengeç',Leo:'Aslan',Vir:'Başak',Lib:'Terazi',Sco:'Akrep',Oph:'Yılancı',Sgr:'Yay',Cap:'Oğlak',Aqr:'Kova',Psc:'Balık'};
@@ -99,8 +99,8 @@ jobs:
               const key=String(midnight);
               if(this.dayKey!==key) {
                 const start=new Date(midnight);
-                const rise=AE.SearchRiseSet(AE.Body.Sun,this.observer,+1,start,1);
-                const set=AE.SearchRiseSet(AE.Body.Sun,this.observer,-1,start,1);
+                const rise=AE.SearchRiseSet(AE.Body.Sun,this.istRiseSetObserver,+1,start,1);
+                const set=AE.SearchRiseSet(AE.Body.Sun,this.istRiseSetObserver,-1,start,1);
                 this.istRise=rise ? this.displayClockFormat.format(rise.date).slice(0,5) : '—';
                 this.istSet=set ? this.displayClockFormat.format(set.date).slice(0,5) : '—';
                 this.dayKey=key;
@@ -133,7 +133,15 @@ jobs:
           edit('src/main.ts', full_timezones)
 
           def index_html(s):
-              s = re.sub(r'<title>.*?</title>', '<title>Orloj Noyan</title>', s, count=1, flags=re.S)
+              s = re.sub(r'<title>.*?</title>', '<title>Prag Astronomik Saati</title>', s, count=1, flags=re.S)
+              meta = '<meta name="description" content="Prag Astronomik Saati">\n  <meta property="og:title" content="Prag Astronomik Saati">\n  <meta property="og:description" content="Prag Astronomik Saati">\n  <meta name="apple-mobile-web-app-title" content="Prag Astronomik Saati">'
+              if 'apple-mobile-web-app-title' not in s:
+                  s = s.replace('</head>', '  ' + meta + '\n</head>', 1)
+              else:
+                  s = re.sub(r'<meta name="description"[^>]*>', '<meta name="description" content="Prag Astronomik Saati">', s)
+                  s = re.sub(r'<meta property="og:title"[^>]*>', '<meta property="og:title" content="Prag Astronomik Saati">', s)
+                  s = re.sub(r'<meta property="og:description"[^>]*>', '<meta property="og:description" content="Prag Astronomik Saati">', s)
+                  s = re.sub(r'<meta name="apple-mobile-web-app-title"[^>]*>', '<meta name="apple-mobile-web-app-title" content="Prag Astronomik Saati">', s)
               return s
           edit('src/index.html', index_html)
 
@@ -143,7 +151,7 @@ jobs:
               s = s[:a] + '''                  <g id="symbols">
                               <g *ngFor="let sign of signs" [attr.transform]="rotate(sign.angle) + ' translate(0,-136)'">
                                 <title>{{sign.name}}</title>
-                                <text *ngIf="sign.code !== 'Oph'" class="eclipticSymbol ist-sign" y="10">{{sign.glyph}}&#xFE0E;</text>
+                                <text *ngIf="sign.code !== 'Oph'" class="eclipticSymbol ist-sign" y="12">{{sign.glyph}}&#xFE0E;</text>
                                 <g *ngIf="sign.code === 'Oph'" class="ist-oph"><path d="M-10 -13 V2 Q-10 14 0 14 Q10 14 10 2 V-13 M-14 -5 C-5 -16 5 6 14 -5 M-14 4 C-5 -7 5 14 14 4" fill="none" stroke="currentColor" stroke-width="3"/></g>
                               </g>
                             </g>
@@ -171,7 +179,7 @@ jobs:
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V25: original clock, tuned zodiac size and tones. */
+          /* Istanbul V26: original clock, tuned zodiac size and tones. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:auto; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
           #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - 215px))); height:min(100vw, max(150px, calc(var(--mfvh) - 215px))); }
@@ -182,8 +190,8 @@ jobs:
           #time, #globe-host, #symbols, #unequalHourLabels { filter:saturate(1.10) brightness(1.03) contrast(1.03); }
           .darkArea { fill:#18325D !important; }
           .horizonArea { fill:#D28E43 !important; }
-          .ist-sign { font-size:34px; font-weight:600; fill:#E2C16B !important; }
-          .ist-oph { color:#E2C16B; transform:scale(1.32); transform-origin:center; }
+          .ist-sign { font-size:44px; font-weight:600; fill:#E2C16B !important; }
+          .ist-oph { color:#E2C16B; transform:scale(1.55); transform-origin:center; }
           .sunSphere, .sunBeamLargeSymbol, .sunBeamSmallSymbol { filter:brightness(1.48) saturate(1.10) drop-shadow(0 0 4px #ffd447) drop-shadow(0 0 7px #ffb900); }
           .moonSunlit { filter:brightness(1.28) drop-shadow(0 0 2px #fff4d4); }
           #ist-footer { flex:none; max-width:95vw; text-align:center; color:#453B2B; font:400 14px/1.3 Cinzel,Georgia,serif; padding:4px 8px 8px; }
@@ -216,7 +224,7 @@ jobs:
           npx ng build --configuration production --localize=false --base-href /
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V25 modifications: Istanbul location and timezone; browser title set to Orloj Noyan; no added dial minute/second rings; live Istanbul clock in footer; 13 solar constellations mapped onto the original ecliptic wheel; enlarged zodiac glyphs tuned to the real-clock photo; enlarged Sun and Moon; white background; simplified footer credits; Istanbul sunrise, sunset, apparent local sidereal time and elapsed days in current solar constellation.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V28 modifications: Istanbul location and timezone; browser title set to Orloj Noyan; no added dial minute/second rings; live Istanbul clock in footer; 13 solar constellations mapped onto the original ecliptic wheel; enlarged zodiac glyphs tuned to the real-clock photo; enlarged Sun and Moon; white background; simplified footer credits; Istanbul sunrise, sunset, apparent local sidereal time and elapsed days in current solar constellation.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -250,12 +258,12 @@ jobs:
                 handCount: document.querySelectorAll('#hand').length,
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v25.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v28.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
               assert.equal(await p.locator('#minute-scale, .ist-minute, .ist-second-on').count(), 0);
               assert.equal(await p.locator('#hand').count(), 1);
               assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(), 1);
-              assert.equal(await p.title(), 'Orloj Noyan');
+              assert.equal(await p.title(), 'Prag Astronomik Saati');
               assert.ok((await p.locator('#ist-footer').innerText()).includes('UTC+3'));
               assert.ok((await p.locator('#ist-footer').innerText()).includes('SILA · NOYAN · RAHMİ'));
               assert.ok(await p.locator('.ist-data').count() === 3);
@@ -273,8 +281,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v25-preview
-          path: /tmp/orloj-v25.png
+          name: orloj-v28-preview
+          path: /tmp/orloj-v28.png
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
