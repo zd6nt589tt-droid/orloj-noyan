@@ -296,7 +296,7 @@ jobs:
           #family-outlines { pointer-events: none; }
           """)
 
-          # V15.3: dates, horizon-tangent rise/set labels, larger symbols and simplified dial.
+          # V15.4: dates, horizon-tangent rise/set labels, larger symbols and simplified dial.
           p = Path('src/app/app.component.ts')
           t = p.read_text(encoding='utf-8')
           t = t.replace('  currentHour = 24;', '''  currentHour = 24;
@@ -316,10 +316,7 @@ jobs:
           assert needle in t
           t = t.replace(needle, '''    if (this.dialSolarDate !== this.istanbulDate) {
                 const events = this.eventFinder.getRiseAndSetTimes(SUN, wt.year, wt.month, wt.day, this.observer, date.timezone);
-                const fmt = (evt: AstroEvent) => {
-                  const w = new Date(evt.eventTime.utcMillis + 10800000);
-                  return `${('0' + w.getUTCHours()).slice(-2)}:${('0' + w.getUTCMinutes()).slice(-2)}`;
-                };
+                const fmt = (evt: AstroEvent) => formatTimeOfDay(evt.eventTime, true);
                 const rise = events.find(e => e.eventType === RISE_EVENT);
                 const set = events.find(e => e.eventType === SET_EVENT);
                 this.dialSunrise = rise ? fmt(rise) : '—';
@@ -396,7 +393,7 @@ jobs:
           p.write_text(t, encoding='utf-8')
           with Path('src/app/app.component.scss').open('a', encoding='utf-8') as f:
               f.write("""
-          /* V15.3: all captions share Cinzel, with a persistent four-line footer. */
+          /* V15.4: all captions share Cinzel, with a persistent four-line footer. */
           #svg-wrapper { width: min(100vw, calc(var(--mfvh, 100vh) - 88px)); height: min(100vw, calc(var(--mfvh, 100vh) - 88px)); }
           #orloj-footer { flex: 0 0 84px; padding: 2px 28px; font-family: Cinzel, Georgia, serif; }
           #istanbul-date { font: 600 13px/1.4 Cinzel, Georgia, serif; }
@@ -466,7 +463,7 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx ng build --configuration production --localize=false --base-href /
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, family names in footer, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, white screensaver background, Cinzel minute glyphs normalized to equal ink height, V15.3: white seconds, date, horizon-tangent rise/set labels, enlarged astronomical symbols, simplified fixed rings; V15.1: Istanbul-centered azimuthal equidistant GSHHG coastline background, hidden mechanical arms; V15: 24-hour active numeral, minute/second collision, three stereographic twilight bands, corrected solar projection,  persistent credits and information panel, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Modified: Istanbul location, 60-minute and second scale, family names in footer, Cinzel font (SIL Open Font License; see assets/fonts/Cinzel-OFL.txt), darker lunar shadow, bright gold hands and Sun, enamel and aged brass palette, white screensaver background, Cinzel minute glyphs normalized to equal ink height, V15.4: white seconds, date, horizon-tangent rise/set labels, enlarged astronomical symbols, simplified fixed rings; V15.1: Istanbul-centered azimuthal equidistant GSHHG coastline background, hidden mechanical arms; V15: 24-hour active numeral, minute/second collision, three stereographic twilight bands, corrected solar projection,  persistent credits and information panel, and screensaver layout.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
@@ -522,6 +519,8 @@ jobs:
               await p.clock.install({time:new Date(target.getTime()-60000)});
               await p.clock.pauseAt(target);
             }
+            p.on('pageerror', e => console.error('BROWSER ERROR:', e.stack || e.message));
+            p.on('console', m => { if(m.type()==='error') console.error('BROWSER CONSOLE:', m.text()); });
             await p.goto(url);
             if(time) await p.clock.runFor(750);
             await ready(p);
@@ -552,14 +551,14 @@ jobs:
                return hidden('hand') && hidden('ecliptic_positive_levers') && hidden('globe-host') && map.getAttribute('d').length>1000 && getComputedStyle(document.getElementById('ecliptic_positive_hourAngleStar')).display!=='none';
              }),'map and independent astronomical indicators');
              const labels=await live.evaluate(()=>{const get=id=>document.getElementById(id);const text=id=>get(id)?.textContent?.trim();return {date:text('istanbul-date'),rise:text('dial-sunrise'),set:text('dial-sunset'),riseTransform:get('dial-sunrise')?.getAttribute('transform'),setTransform:get('dial-sunset')?.getAttribute('transform'),oldCircle:!!get('innerCircle')};});
-             console.log('V15.3 label diagnostics',JSON.stringify(labels));
+             console.log('V15.4 label diagnostics',JSON.stringify(labels));
              assert.match(labels.date,/^\d{1,2} .+ \d{4} · .+$/,'Istanbul date');
              assert.match(labels.rise,/^\d{2}:\d{2}$/,'sunrise text');
              assert.match(labels.set,/^\d{2}:\d{2}$/,'sunset text');
              assert.ok(labels.riseTransform && !/NaN|Infinity/.test(labels.riseTransform),'sunrise geometry');
              assert.ok(labels.setTransform && !/NaN|Infinity/.test(labels.setTransform),'sunset geometry');
              assert.equal(labels.oldCircle,false,'removed second ring');
-             console.log('PASS V15.3 design',JSON.stringify(design));
+             console.log('PASS V15.4 design',JSON.stringify(design));
              for(let i=0;i<180;i++){await live.waitForTimeout(1000);const s=await read(live);verifyClock(s,'live '+i,1);seen.add(s.orange[0]||s.white[0]);}
              assert.ok(await live.evaluate(()=>getComputedStyle(document.querySelector('#graphics-credit')).opacity==='1'),'persistent credit after 180 seconds');
              const last=await read(live);assert.ok(seen.size>=50,'real-time seconds coverage');
@@ -586,7 +585,7 @@ jobs:
               assert.equal(data.date,ref.date);
               assert.ok(Math.abs(data.rise-ref.rise)<3 && Math.abs(data.set-ref.set)<3,'Swiss rise/set '+JSON.stringify({ref,data}));
               assert.ok(data.left.x<0&&data.right.x>0&&Math.abs(data.left.offset-15)<.1&&Math.abs(data.right.offset-15)<.1,'daylight-side horizon labels');
-              console.log('PASS V15.3 seasonal rise/set',JSON.stringify(data));
+              console.log('PASS V15.4 seasonal rise/set',JSON.stringify(data));
             }finally{await q.close();}
           }
           const solarRefs = [{"utc":"2027-03-20T04:10:38.338523+00:00","alt":-0.377743,"boundary":0},{"utc":"2027-03-20T04:14:38.338523+00:00","alt":0.37773,"boundary":0},{"utc":"2027-03-20T16:09:19.279304+00:00","alt":0.377021,"boundary":0},{"utc":"2027-03-20T16:13:19.279304+00:00","alt":-0.377025,"boundary":0},{"utc":"2027-03-20T03:38:50.156950+00:00","alt":-6.376287,"boundary":-6},{"utc":"2027-03-20T03:42:50.156950+00:00","alt":-5.623528,"boundary":-6},{"utc":"2027-03-20T16:41:11.503501+00:00","alt":-5.624411,"boundary":-6},{"utc":"2027-03-20T16:45:11.503501+00:00","alt":-6.375392,"boundary":-6},{"utc":"2027-03-20T03:06:46.762033+00:00","alt":-12.371516,"boundary":-12},{"utc":"2027-03-20T03:10:46.762033+00:00","alt":-11.628083,"boundary":-12},{"utc":"2027-03-20T17:13:20.040106+00:00","alt":-11.629192,"boundary":-12},{"utc":"2027-03-20T17:17:20.040106+00:00","alt":-12.370392,"boundary":-12},{"utc":"2027-03-20T02:34:09.120526+00:00","alt":-18.362839,"boundary":-18},{"utc":"2027-03-20T02:38:09.120526+00:00","alt":-17.636506,"boundary":-18},{"utc":"2027-03-20T17:46:04.423900+00:00","alt":-17.637918,"boundary":-18},{"utc":"2027-03-20T17:50:04.423900+00:00","alt":-18.361408,"boundary":-18},{"utc":"2027-06-21T02:35:11.509424+00:00","alt":-0.320029,"boundary":0},{"utc":"2027-06-21T02:39:11.509424+00:00","alt":0.321168,"boundary":0},{"utc":"2027-06-21T17:32:29.015337+00:00","alt":0.321162,"boundary":0},{"utc":"2027-06-21T17:36:29.015337+00:00","alt":-0.320023,"boundary":0},{"utc":"2027-06-21T01:56:18.307300+00:00","alt":-6.294866,"boundary":-6},{"utc":"2027-06-21T02:00:18.307300+00:00","alt":-5.703691,"boundary":-6},{"utc":"2027-06-21T18:11:22.269674+00:00","alt":-5.703699,"boundary":-6},{"utc":"2027-06-21T18:15:22.269674+00:00","alt":-6.294858,"boundary":-6},{"utc":"2027-06-21T01:13:14.794421+00:00","alt":-12.259443,"boundary":-12},{"utc":"2027-06-21T01:17:14.794421+00:00","alt":-11.738717,"boundary":-12},{"utc":"2027-06-21T18:54:25.866523+00:00","alt":-11.738728,"boundary":-12},{"utc":"2027-06-21T18:58:25.866523+00:00","alt":-12.259433,"boundary":-12},{"utc":"2027-06-21T00:22:06.048904+00:00","alt":-18.205415,"boundary":-18},{"utc":"2027-06-21T00:26:06.048904+00:00","alt":-17.792213,"boundary":-18},{"utc":"2027-06-21T19:45:34.780554+00:00","alt":-17.792228,"boundary":-18},{"utc":"2027-06-21T19:49:34.780554+00:00","alt":-18.2054,"boundary":-18},{"utc":"2027-09-23T03:54:31.246533+00:00","alt":-0.377042,"boundary":0},{"utc":"2027-09-23T03:58:31.246533+00:00","alt":0.377044,"boundary":0},{"utc":"2027-09-23T15:53:54.297280+00:00","alt":0.377746,"boundary":0},{"utc":"2027-09-23T15:57:54.297280+00:00","alt":-0.377754,"boundary":0},{"utc":"2027-09-23T03:22:38.914046+00:00","alt":-6.375326,"boundary":-6},{"utc":"2027-09-23T03:26:38.914046+00:00","alt":-5.624471,"boundary":-6},{"utc":"2027-09-23T16:25:42.624049+00:00","alt":-5.623597,"boundary":-6},{"utc":"2027-09-23T16:29:42.624049+00:00","alt":-6.376213,"boundary":-6},{"utc":"2027-09-23T02:50:29.820113+00:00","alt":-12.370236,"boundary":-12},{"utc":"2027-09-23T02:54:29.820113+00:00","alt":-11.629343,"boundary":-12},{"utc":"2027-09-23T16:57:46.621499+00:00","alt":-11.628244,"boundary":-12},{"utc":"2027-09-23T17:01:46.621499+00:00","alt":-12.371349,"boundary":-12},{"utc":"2027-09-23T02:17:44.334969+00:00","alt":-18.361145,"boundary":-18},{"utc":"2027-09-23T02:21:44.334969+00:00","alt":-17.638174,"boundary":-18},{"utc":"2027-09-23T17:30:25.420575+00:00","alt":-17.636775,"boundary":-18},{"utc":"2027-09-23T17:34:25.420575+00:00","alt":-18.362563,"boundary":-18},{"utc":"2027-12-21T05:28:26.854347+00:00","alt":-0.321107,"boundary":0},{"utc":"2027-12-21T05:32:26.854347+00:00","alt":0.319969,"boundary":0},{"utc":"2027-12-21T14:31:29.610486+00:00","alt":0.319969,"boundary":0},{"utc":"2027-12-21T14:35:29.610486+00:00","alt":-0.321107,"boundary":0},{"utc":"2027-12-21T04:52:05.834470+00:00","alt":-6.339417,"boundary":-6},{"utc":"2027-12-21T04:56:05.834470+00:00","alt":-5.661479,"boundary":-6},{"utc":"2027-12-21T15:07:50.625930+00:00","alt":-5.661479,"boundary":-6},{"utc":"2027-12-21T15:11:50.625930+00:00","alt":-6.339418,"boundary":-6},{"utc":"2027-12-21T04:17:25.805125+00:00","alt":-12.353101,"boundary":-12},{"utc":"2027-12-21T04:21:25.805125+00:00","alt":-11.647597,"boundary":-12},{"utc":"2027-12-21T15:42:30.648122+00:00","alt":-11.647595,"boundary":-12},{"utc":"2027-12-21T15:46:30.648122+00:00","alt":-12.353103,"boundary":-12},{"utc":"2027-12-21T03:43:55.265450+00:00","alt":-18.363256,"boundary":-18},{"utc":"2027-12-21T03:47:55.265450+00:00","alt":-17.637271,"boundary":-18},{"utc":"2027-12-21T16:16:01.177211+00:00","alt":-17.637269,"boundary":-18},{"utc":"2027-12-21T16:20:01.177211+00:00","alt":-18.363258,"boundary":-18}];
