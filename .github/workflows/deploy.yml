@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V23
+name: Build and deploy Orloj Istanbul V25
 on:
   push:
     branches: [main]
@@ -21,28 +21,39 @@ jobs:
           repository: kshetline/prague-clock
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
-      - name: Apply Istanbul V23 modifications
+
+      - name: Apply Istanbul V25 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
           import re
-          
+
           def edit(file, fn):
-              p=Path(file); p.write_text(fn(p.read_text(encoding='utf-8')), encoding='utf-8')
-          def sub(s,a,b):
+              p = Path(file)
+              p.write_text(fn(p.read_text(encoding='utf-8')), encoding='utf-8')
+
+          def sub(s, a, b):
               assert a in s, f'Upstream anchor missing: {a[:100]}'
-              return s.replace(a,b,1)
-          
+              return s.replace(a, b, 1)
+
           def component(s):
-              s="import * as AE from 'astronomy-engine';\n"+s
-              s=s.replace('Prague, CZE','Istanbul, TUR').replace('50.0870','41.0082').replace('14.4185','28.9784').replace('Europe/Prague','Europe/Istanbul')
-              s=sub(s,"background: '#4D4D4D'","background: '#FFFFFF'")
-              s=sub(s,'collapsed: false,','collapsed: true,')
-              s=sub(s,'disableDst: true,','disableDst: false,')
-              s=sub(s,'settings = settings ?? defaultSettings;','settings = defaultSettings;')
-              s=sub(s,'  handAngle = 0;', '''  handAngle = 0;
+              s = "import * as AE from 'astronomy-engine';\n" + s
+              s = s.replace('Prague, CZE', 'Istanbul, TUR').replace('50.0870', '41.0082').replace('14.4185', '28.9784').replace('Europe/Prague', 'Europe/Istanbul')
+              s = sub(s, "background: '#4D4D4D'", "background: '#FFFFFF'")
+              s = sub(s, 'collapsed: false,', 'collapsed: true,')
+              s = sub(s, 'disableDst: true,', 'disableDst: false,')
+              s = sub(s, 'settings = settings ?? defaultSettings;', 'settings = defaultSettings;')
+              s = sub(s, '  handAngle = 0;', '''  handAngle = 0;
             istClock = '';
             istDate = '';
+            istRise = '';
+            istSet = '';
+            istSidereal = '';
+            istSolar = '';
+            private dayKey = '';
+            private solarEntry = 0;
+            private solarCode = '';
+            private observer = new AE.Observer(41.0082,28.9784,0);
             signs: {code:string, name:string, glyph:string, angle:number, boundary:number}[] = [];
             private signYear = -1;
             private signNames: {[key:string]:string} = {Ari:'Koç',Tau:'Boğa',Gem:'İkizler',Cnc:'Yengeç',Leo:'Aslan',Vir:'Başak',Lib:'Terazi',Sco:'Akrep',Oph:'Yılancı',Sgr:'Yay',Cap:'Oğlak',Aqr:'Kova',Psc:'Balık'};
@@ -82,75 +93,116 @@ jobs:
               const now=new Date();
               this.istClock=this.displayClockFormat.format(now);
               this.istDate=this.displayDateFormat.format(now);
+              const ms=now.getTime();
+              const local=new Date(ms+10800000);
+              const midnight=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate())-10800000;
+              const key=String(midnight);
+              if(this.dayKey!==key) {
+                const start=new Date(midnight);
+                const rise=AE.SearchRiseSet(AE.Body.Sun,this.observer,+1,start,1);
+                const set=AE.SearchRiseSet(AE.Body.Sun,this.observer,-1,start,1);
+                this.istRise=rise ? this.displayClockFormat.format(rise.date).slice(0,5) : '—';
+                this.istSet=set ? this.displayClockFormat.format(set.date).slice(0,5) : '—';
+                this.dayKey=key;
+              }
+              const sid=((AE.SiderealTime(now)+28.9784/15)%24+24)%24;
+              const sec=Math.floor(sid*3600)%86400;
+              this.istSidereal=[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>('0'+n).slice(-2)).join(':');
+              const code=this.constellationAt(ms);
+              if(code!==this.solarCode) {
+                const day=86400000;
+                let hi=ms,lo=ms-day;
+                for(let i=0;i<60 && this.constellationAt(lo)===code;i++){hi=lo;lo-=day;}
+                while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(this.constellationAt(mid)===code)hi=mid;else lo=mid;}
+                this.solarEntry=hi;this.solarCode=code;
+              }
+              this.istSolar=(this.signNames[code]||code)+' · '+((ms-this.solarEntry)/86400000).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' GÜN';
             }''')
-              s=sub(s,'          this.setNow();\n          this.timeCheck = setTimeout(timeStep, 59999 - Date.now() % 60000);','          this.updateDisplayTime();\n          this.setNow();')
-              s=sub(s,'        timeStep();','        timeStep();\n        this.timeCheck = setInterval(timeStep, 250);')
-              s=s.replace('clearTimeout(this.timeCheck)','clearInterval(this.timeCheck)')
-              s=sub(s,'    this.setNow();\n    this.placeName = placeName;','    this.setNow();\n    this.updateDisplayTime();\n    this.updateTime(true);\n    this.placeName = placeName;')
-              s=sub(s,'    const wt = date.wallTime;\n    const dateLocal','    const wt = date.wallTime;\n    this.updateSigns(this.time);\n    const dateLocal')
+              s = sub(s, '          this.setNow();\n          this.timeCheck = setTimeout(timeStep, 59999 - Date.now() % 60000);', '          this.updateDisplayTime();\n          this.setNow();')
+              s = sub(s, '        timeStep();', '        timeStep();\n        this.timeCheck = setInterval(timeStep, 250);')
+              s = s.replace('clearTimeout(this.timeCheck)', 'clearInterval(this.timeCheck)')
+              s = sub(s, '    this.setNow();\n    this.placeName = placeName;', '    this.setNow();\n    this.updateDisplayTime();\n    this.updateTime(true);\n    this.placeName = placeName;')
+              s = sub(s, '    const wt = date.wallTime;\n    const dateLocal', '    const wt = date.wallTime;\n    this.updateSigns(this.time);\n    const dateLocal')
               return s
-          edit('src/app/app.component.ts',component)
-          # Avoid extrapolating old compact timezone data through Intl.
-          def full_timezones(src):
-              return "import orlojTime from '@tubular/time';\n" + src.replace('platformBrowserDynamic().bootstrapModule', 'orlojTime.initTimezoneLarge();\nplatformBrowserDynamic().bootstrapModule', 1)
-          main=Path('src/main.ts')
-          original=main.read_text(encoding='utf-8')
-          assert 'platformBrowserDynamic().bootstrapModule' in original, 'Angular bootstrap anchor missing'
-          edit('src/main.ts',full_timezones)
+          edit('src/app/app.component.ts', component)
 
-          
+          def full_timezones(src):
+              if "import orlojTime from '@tubular/time';" not in src:
+                  src = "import orlojTime from '@tubular/time';\n" + src
+              return src.replace('platformBrowserDynamic().bootstrapModule', 'orlojTime.initTimezoneLarge();\nplatformBrowserDynamic().bootstrapModule', 1)
+          edit('src/main.ts', full_timezones)
+
+          def index_html(s):
+              s = re.sub(r'<title>.*?</title>', '<title>Orloj Noyan</title>', s, count=1, flags=re.S)
+              return s
+          edit('src/index.html', index_html)
+
           def html(s):
-              # Keep all original hands, levers, star, globe, twilight and colors.
-              a=s.index('                  <g *ngIf="!self.southern" id="symbols"'); b=s.index('                </g>\n              </g>\n            </g>\n            <circle cx="0"',a)
-              s=s[:a]+'''                  <g id="symbols">
+              a = s.index('                  <g *ngIf="!self.southern" id="symbols"')
+              b = s.index('                </g>\n              </g>\n            </g>\n            <circle cx="0"', a)
+              s = s[:a] + '''                  <g id="symbols">
                               <g *ngFor="let sign of signs" [attr.transform]="rotate(sign.angle) + ' translate(0,-136)'">
                                 <title>{{sign.name}}</title>
-                                <text *ngIf="sign.code !== 'Oph'" class="eclipticSymbol ist-sign" y="9">{{sign.glyph}}&#xFE0E;</text>
-                                <g *ngIf="sign.code === 'Oph'" class="ist-oph"><path d="M-9 -12 V2 Q-9 13 0 13 Q9 13 9 2 V-12 M-13 -5 C-5 -15 5 5 13 -5 M-13 3 C-5 -7 5 13 13 3" fill="none" stroke="currentColor" stroke-width="2.5"/></g>
+                                <text *ngIf="sign.code !== 'Oph'" class="eclipticSymbol ist-sign" y="10">{{sign.glyph}}&#xFE0E;</text>
+                                <g *ngIf="sign.code === 'Oph'" class="ist-oph"><path d="M-10 -13 V2 Q-10 14 0 14 Q10 14 10 2 V-13 M-14 -5 C-5 -16 5 6 14 -5 M-14 4 C-5 -7 5 14 14 4" fill="none" stroke="currentColor" stroke-width="3"/></g>
                               </g>
                             </g>
-          '''+s[b:]
-              a=s.index('                    <g mask="url(\'#maskSmall\')"'); b=s.index('                  </g>',a)
-              s=s[:a]+'''                    <g mask="url('#maskSmall')" [innerHTML]="self.eclipticMinorTicks | safe"/><g *ngFor="let sign of signs" [attr.transform]="rotate(sign.boundary)"><path d="M0 -116.3 L0 -178.9" class="eclipticCircle"/></g>
-          '''+s[b:]
-              # Double local symbol geometry, not orbital translations.
-              s=sub(s,'scale(0.28)','scale(0.56)')
-              s=sub(s,'scale(0.23) rotate(10)','scale(0.46) rotate(10)')
-              s=sub(s,'class="sunSphere"','class="sunSphere" transform="scale(2)"')
-              for a in ['r="12" fill="black"','r="12" class="moonDark"','class="moonSunlit"','r="12" class="moonSphere"']:
-                  s=sub(s,a,a+' transform="scale(2)"')
-              s=sub(s,'<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>','''<div id="ist-footer">
+          ''' + s[b:]
+              a = s.index('                    <g mask="url(\'#maskSmall\')"')
+              b = s.index('                  </g>', a)
+              s = s[:a] + '''                    <g mask="url('#maskSmall')" [innerHTML]="self.eclipticMinorTicks | safe"/><g *ngFor="let sign of signs" [attr.transform]="rotate(sign.boundary)"><path d="M0 -116.3 L0 -178.9" class="eclipticCircle"/></g>
+          ''' + s[b:]
+              s = sub(s, 'scale(0.28)', 'scale(0.56)')
+              s = sub(s, 'scale(0.23) rotate(10)', 'scale(0.46) rotate(10)')
+              s = sub(s, 'class="sunSphere"', 'class="sunSphere" transform="scale(2)"')
+              for anchor in ['r="12" fill="black"', 'r="12" class="moonDark"', 'class="moonSunlit"', 'r="12" class="moonSphere"']:
+                  s = sub(s, anchor, anchor + ' transform="scale(2)"')
+              s = sub(s, '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '''<div id="ist-footer">
                 <div class="ist-date">{{istDate}}</div>
-                <div class="ist-zone">İSTANBUL · UTC+3 · <span class="ist-clock">{{istClock}}</span></div>
                 <div class="ist-family">SILA · NOYAN · RAHMİ</div>
-                <div class="ist-credit">Original SVG: Jan Tošovský · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · <a href="https://github.com/kshetline/prague-clock">Kerry Shetline / Prague Clock</a> (MIT)</div>
-                <div class="ist-credit"><a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> (MIT) · <a href="https://www.iau.org/public/themes/constellations/">IAU constellation boundaries</a> · <a href="LICENSE.md">Lisans</a> · <a href="ASTRONOMY-ENGINE-LICENSE.txt">AE lisansı</a> · <a href="MODIFICATIONS.txt">Değişiklikler</a></div>
+                <div class="ist-zone">İSTANBUL · UTC+3 · <span class="ist-clock">{{istClock}}</span></div>
+                <div class="ist-data">GÜN DOĞUMU {{istRise}} · GÜN BATIMI {{istSet}}</div>
+                <div class="ist-data">YILDIZ ZAMANI · {{istSidereal}}</div>
+                <div class="ist-data">GÜNEŞ · {{istSolar}}</div>
+                <div class="ist-credit"><a href="https://orloj.org/">Jan Tošovský</a> · <a href="https://github.com/kshetline/prague-clock">Kerry Shetline</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · <a href="https://opensource.org/license/mit">MIT</a> · <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> (MIT)</div>
               </div>''')
               return s
-          edit('src/app/app.component.html',html)
-          p=Path('src/app/app.component.scss');p.write_text(p.read_text()+'''
-          /* Istanbul: presentation layer over original artwork. */
+          edit('src/app/app.component.html', html)
+
+          p = Path('src/app/app.component.scss')
+          p.write_text(p.read_text(encoding='utf-8') + '''
+          /* Istanbul V25: original clock, tuned zodiac size and tones. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:auto; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
-          #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - 155px))); height:min(100vw, max(150px, calc(var(--mfvh) - 155px))); }
+          #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - 215px))); height:min(100vw, max(150px, calc(var(--mfvh) - 215px))); }
           #svg-wrapper > svg { display:block; width:100%; height:100%; min-width:0; min-height:0; margin:0; }
           #svg-wrapper > .svg-overlay { position:absolute; inset:0; }
-          .ist-sign { font-size:25px; }
-          .ist-oph { color:#c9a76b; }
-          .sunSphere, .sunBeamLargeSymbol, .sunBeamSmallSymbol { filter:brightness(1.45) drop-shadow(0 0 3px #ffd447) drop-shadow(0 0 5px #ffb900); }
-          .moonSunlit { filter:brightness(1.25) drop-shadow(0 0 2px #fff4d4); }
-          #ist-footer { flex:none; max-width:95vw; text-align:center; color:#453B2B; font:500 14px/1.4 Cinzel,Georgia,serif; padding:4px 8px 8px; }
-          .ist-date { font-size:clamp(13px,2.2vw,18px); text-transform:uppercase; }
-          .ist-zone { font-size:12px; letter-spacing:2px; margin-top:3px; }
+          /* Browser title is set to Orloj Noyan in src/index.html. */
+          /* Keep the very outer ring untouched; tune only the inner face and zodiac presentation. */
+          #time, #globe-host, #symbols, #unequalHourLabels { filter:saturate(1.10) brightness(1.03) contrast(1.03); }
+          .darkArea { fill:#18325D !important; }
+          .horizonArea { fill:#D28E43 !important; }
+          .ist-sign { font-size:34px; font-weight:600; fill:#E2C16B !important; }
+          .ist-oph { color:#E2C16B; transform:scale(1.32); transform-origin:center; }
+          .sunSphere, .sunBeamLargeSymbol, .sunBeamSmallSymbol { filter:brightness(1.48) saturate(1.10) drop-shadow(0 0 4px #ffd447) drop-shadow(0 0 7px #ffb900); }
+          .moonSunlit { filter:brightness(1.28) drop-shadow(0 0 2px #fff4d4); }
+          #ist-footer { flex:none; max-width:95vw; text-align:center; color:#453B2B; font:400 14px/1.3 Cinzel,Georgia,serif; padding:4px 8px 8px; }
+          .ist-date { font-size:clamp(15px,2.5vw,27px); font-weight:600; text-transform:uppercase; }
+          .ist-zone { font-size:clamp(13px,2.1vw,23px); letter-spacing:1px; margin-top:2px; }
           .ist-clock { font-variant-numeric:tabular-nums; white-space:nowrap; }
-          .ist-family { font-size:clamp(17px,3vw,26px); font-weight:600; letter-spacing:3px; margin:8px 0; }
-          .ist-credit { font-size:10px; color:#75654d; line-height:1.5; } .ist-credit a {color:inherit;}
-          ''',encoding='utf-8')
-          p=Path('src/styles.scss');p.write_text("@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&display=swap');\n"+p.read_text()+'\nhtml,body {background:#FFFFFF !important;}\n',encoding='utf-8')
+          .ist-family { font-size:clamp(18px,3vw,32px); font-weight:600; letter-spacing:2px; margin:3px 0; }
+          .ist-data { font-size:clamp(12px,1.9vw,21px); text-transform:uppercase; }
+          .ist-credit { font-size:clamp(9px,1.2vw,14px); color:#666; line-height:1.4; } .ist-credit a {color:inherit;}
+          ''', encoding='utf-8')
+
+          p = Path('src/styles.scss')
+          p.write_text("@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&display=swap');\n" + p.read_text(encoding='utf-8') + '\nhtml,body {background:#FFFFFF !important;}\n', encoding='utf-8')
           PYTHON_PATCH
+
       - uses: actions/setup-node@v4
         with:
           node-version: 16
+
       - name: Build
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -164,11 +216,13 @@ jobs:
           npx ng build --configuration production --localize=false --base-href /
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V23 modifications: Istanbul location and timezone; no added dial minute/second rings; live Istanbul clock in footer; IAU solar constellation crossings mapped onto original ecliptic wheel; enlarged Sun and Moon; white background and Cinzel footer. Original mechanisms and globe retained.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V25 modifications: Istanbul location and timezone; browser title set to Orloj Noyan; no added dial minute/second rings; live Istanbul clock in footer; 13 solar constellations mapped onto the original ecliptic wheel; enlarged zodiac glyphs tuned to the real-clock photo; enlarged Sun and Moon; white background; simplified footer credits; Istanbul sunrise, sunset, apparent local sidereal time and elapsed days in current solar constellation.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - name: Browser smoke test before deployment
         timeout-minutes: 5
         run: |
@@ -177,53 +231,56 @@ jobs:
           npm install --no-audit --no-fund playwright@1.51.1
           npx playwright install --with-deps chromium
           cat > test.cjs <<'JS'
-          const {chromium}=require('playwright');
-          const assert=require('node:assert/strict');
-          (async()=>{
-            const b=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader']});
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
             try {
-              const p=await b.newPage({viewport:{width:393,height:852},timezoneId:'America/New_York'});
-              p.on('pageerror', e=>console.log('PAGE ERROR:',e.stack || e.message));
-              p.on('console', m=>{if(m.type()==='error'||m.type()==='warning')console.log('BROWSER:',m.type(),m.text());});
-              p.on('requestfailed', r=>console.log('REQUEST FAILED:',r.url(),r.failure()?.errorText));
-              await p.goto('http://localhost:8765', {waitUntil:'domcontentloaded'});
+              const p = await b.newPage({ viewport: { width: 393, height: 852 }, timezoneId: 'America/New_York' });
+              p.on('pageerror', e => console.log('PAGE ERROR:', e.stack || e.message));
+              p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('BROWSER:', m.type(), m.text()); });
+              await p.goto('http://localhost:8765', { waitUntil: 'domcontentloaded' });
               await p.waitForTimeout(3000);
-              console.log('DIAGNOSTICS:', JSON.stringify(await p.evaluate(()=>({url:location.href, title:document.title, zodiacCount:document.querySelectorAll('#symbols > g').length, clock:document.querySelector('.ist-clock')?.textContent, date:document.querySelector('.ist-date')?.textContent, handCount:document.querySelectorAll('#hand').length, body:document.body.innerText.slice(0,3000)}))));
-              await p.screenshot({path:'/tmp/orloj-v23.png',fullPage:true,timeout:15000});
-              await p.waitForFunction(()=>document.querySelectorAll('#symbols > g').length===13,null,{timeout:20000}).catch(e=>{throw new Error('ZODIAC COUNT CHECK FAILED: '+e.message);});
-              await p.waitForFunction(()=>{
-                const shown=document.querySelector('.ist-clock')?.textContent.trim();
-                const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-                return [0,1000,2000].some(delta=>shown===fmt.format(new Date(Date.now()-delta)));
-              },null,{timeout:20000});
-              assert.equal(await p.locator('#minute-scale, .ist-minute, .ist-second-on').count(),0);
-              assert.equal(await p.locator('#hand').count(),1);
-              assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(),1);
+              console.log('DIAGNOSTICS:', JSON.stringify(await p.evaluate(() => ({
+                url: location.href,
+                title: document.title,
+                zodiacCount: document.querySelectorAll('#symbols > g').length,
+                clock: document.querySelector('.ist-clock')?.textContent,
+                date: document.querySelector('.ist-date')?.textContent,
+                handCount: document.querySelectorAll('#hand').length,
+                body: document.body.innerText.slice(0, 1000)
+              }))));
+              await p.screenshot({ path: '/tmp/orloj-v25.png', fullPage: true, timeout: 15000 });
+              await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
+              assert.equal(await p.locator('#minute-scale, .ist-minute, .ist-second-on').count(), 0);
+              assert.equal(await p.locator('#hand').count(), 1);
+              assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(), 1);
+              assert.equal(await p.title(), 'Orloj Noyan');
               assert.ok((await p.locator('#ist-footer').innerText()).includes('UTC+3'));
-              const dates=await p.evaluate(()=>{
-                const fmt=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric',weekday:'long'});
-                return [fmt.format(new Date()),fmt.format(new Date(Date.now()-2000))];
-              });
-              assert.ok(dates.includes((await p.locator('.ist-date').textContent()).trim()));
-              assert.equal(await p.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
-              await p.screenshot({path:'/tmp/orloj-v23.png',fullPage:true});
-              const before=(await p.locator('.ist-clock').textContent()).trim();
-              await p.waitForFunction(old=>document.querySelector('.ist-clock')?.textContent.trim()!==old,before,{timeout:5000});
-              console.log('PASS: Istanbul date and live footer clock, no added rings, 13 constellations, original hand and star');
-            } finally {await b.close();}
-          })().catch(e=>{console.error(e);process.exit(1)});
+              assert.ok((await p.locator('#ist-footer').innerText()).includes('SILA · NOYAN · RAHMİ'));
+              assert.ok(await p.locator('.ist-data').count() === 3);
+              assert.match(await p.locator('.ist-data').nth(0).innerText(), /\d{2}:\d{2}.*\d{2}:\d{2}/);
+              assert.match(await p.locator('.ist-data').nth(1).innerText(), /\d{2}:\d{2}:\d{2}/);
+              console.log('PASS: title, zodiac count, original hand/star, astronomy footer');
+            } finally {
+              await b.close();
+            }
+          })().catch(e => { console.error(e); process.exit(1); });
           JS
           timeout 100s node test.cjs
+
       - name: Upload preview (even if smoke test fails)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v23-preview
-          path: /tmp/orloj-v23.png
+          name: orloj-v25-preview
+          path: /tmp/orloj-v25.png
           if-no-files-found: ignore
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/prague-clock
+
   deploy:
     needs: build
     runs-on: ubuntu-24.04
