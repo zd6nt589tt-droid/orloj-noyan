@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Noyan V17.5
+name: Build and deploy Orloj Noyan V18
 on:
   push:
     branches: [main]
@@ -1619,6 +1619,41 @@ jobs:
           #scientific-zodiac > g,#scientific-zodiac > g[data-active="true"] {fill:#FFDA63;filter:drop-shadow(0 0 1.5px rgba(255,218,99,.8));}
           #scientific-sun .sunSphere {fill:#FFDA63;filter:drop-shadow(0 0 1.5px rgba(255,218,99,.8));}
           """;p.write_text(t)
+          from pathlib import Path
+          import math,re
+          p=Path('src/app/app.component.ts');t=p.read_text()
+          t=t.replace('const rad=Math.PI/180, rho=291.5*Math.tan((90-Math.max(-89.999,altitude))*rad/2);','const rad=Math.PI/180, rho=185*(90-Math.max(-90,Math.min(90,altitude)))/180;')
+          t=t.replace('}).filter(sign=>sign.altitude>=0);','});')
+          t=t.replace("hourInk='#FFFFFF';", "civilClock=''; goldHandTransform=''; hourInk='#FFFFFF';")
+          t=t.replace('const local=new Date(currentMs+10800000);', '''const local=new Date(currentMs+10800000);
+              this.civilClock=local.toISOString().slice(11,19);
+              this.goldHandTransform=`rotate(${(local.getUTCHours()+local.getUTCMinutes()/60-12)*15}) translate(0 -214)`;''')
+          p.write_text(t)
+          p=Path('src/app/app.component.html');t=p.read_text();t=t.replace('[attr.visibility]="sunAltitude >= 0 ? \'visible\' : \'hidden\'"','visibility="visible"')
+          a=t.index('<g id="hour-scale"');b=t.index('</g>',a)+4
+          roman=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']
+          ring='<g id="hour-scale" [style.color]="hourInk">'
+          for h in range(1,25):
+           q=(h-12)*math.pi/12;x=265*math.sin(q);y=-265*math.cos(q)
+           ring+=f'<text data-hour="{h}" x="{x:.6f}" y="{y:.6f}" text-anchor="middle" dominant-baseline="central" [attr.data-active]="currentHour === {h}" [style.fill]="currentHour === {h} ? minuteInk : hourInk">{roman[h%12]}</text>'
+          ring+='</g><g id="floating-hour-hand" [attr.transform]="goldHandTransform" pointer-events="none"><use href="#handData" transform="scale(.43)" fill="#FFDA63" stroke="#725017" stroke-width="1.4"/></g>'
+          t=t[:a]+ring+t[b:]
+          a=t.index('<g id="second-scale"');b=t.index('</g>',a)+4;t=t[:a]+t[b:]
+          a=t.index('<g id="minute-scale"');b=t.index('</g>',a);s=t[a:b]
+          s=re.sub(r' x="([-\d.]+)" y="([-\d.]+)"',lambda m:f' x="{float(m[1])*234/255:.6f}" y="{float(m[2])*234/255:.6f}"',s);t=t[:a]+s+t[b:]
+          t=t.replace('<g id="turkey-watermark" opacity=".24" pointer-events="none"><path fill="#D9DFDF" fill-rule="evenodd" d="__TURKEY_PATH__"/></g>','<g id="country-flags" pointer-events="none">__COUNTRY_FLAGS__</g>')
+          t=t.replace('<div>HIP {{selectedStar.hip || \'—\'}} · {{selectedStar.con || \'—\'}}</div><div>Görünür kadir:','<div>Parlaklık:').replace('<small>Seçildiği andaki konum</small>','<small>Seçildiği andaki konum<br/>Katalog: {{selectedStar.hip ? \'HIP \' + selectedStar.hip : \'HYG \' + selectedStar.id}}</small>')
+          t=t.replace('İSTANBUL · UTC+3</div>','İSTANBUL · UTC+3 · <span id="civil-clock" [textContent]="civilClock"></span></div>')
+          t=t.replace('V17.5: İstanbul yerel gökyüzü; merkez zenit, kenar geometrik ufuk.','V18: İstanbul merkezli tam gökküre; merkez zenit, yarıçap 92,5 birim geometrik ufuk, 185 birim nadir. Ufuk altı Güneş ve takımyıldızlar aynı parlaklıkta gösterilir; Dünya içinden optik görüş değildir.').replace('ortak stereografik izdüşümde','ortak azimutal eşit uzaklıklı izdüşümde').replace('Türkiye filigranı Natural Earth 1:50m, kamu malı.','Türkiye ve Çekya sınırları Natural Earth 1:50m, kamu malı; İstanbul merkezli ortak ölçekli azimutal eşit uzaklıklı harita, bayraklar silüetlere kırpılmıştır.')
+          p.write_text(t)
+          p=Path('src/app/app.component.scss');t=p.read_text();t+='''
+          #hour-scale text {font:600 19px Cinzel,Georgia,serif!important;fill:currentColor!important;}
+          #hour-scale text[data-active="true"] {fill:var(--active-hour-ink)!important;font-weight:800!important;text-decoration:underline;}
+          #floating-hour-hand {filter:drop-shadow(0 0 1.5px #ffda63);}
+          #minute-scale text {font:600 26px Cinzel,Georgia,serif!important;}
+          #country-flags {pointer-events:none;}
+          ''';p.write_text(t)
+          p=Path('src/app/app.component.html');t=p.read_text().replace('<g id="hour-scale" [style.color]="hourInk">','<g id="hour-scale" [style.color]="hourInk" [style.--active-hour-ink]="minuteInk">');p.write_text(t)
           PYTHON_PATCH
           mkdir -p src/assets/fonts
           curl --fail --location --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf' -o src/assets/fonts/Cinzel.ttf
@@ -1646,15 +1681,25 @@ jobs:
           Path('src/app/orloj-stars.ts').write_text('// HYG v4.1, astronexus, CC BY-SA 4.0. Filtered to V <= 6.5.\nexport interface Star {id:number;hip:string;name:string;ra:number;dec:number;mag:number;pmra:number;pmdec:number;ci:number|null;ly:number|null;con:string;}\nexport const STAR_CATALOG: Star[] = '+json.dumps(stars,ensure_ascii=False,separators=(',',':'))+';\n')
           Path('src/assets/orloj-stars.json').write_text(json.dumps(stars,ensure_ascii=False,separators=(',',':')))
           Path('src/assets/HYG-LICENSE.txt').write_text('HYG v4.1 / David Nash / astronexus. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\nSource: https://github.com/astronexus/HYG-Database/blob/main/hyg/CURRENT/hygdata_v41.csv\nModifications: filter V <= 6.5, select fields, derive light-year distances. Derived catalog distributed under same license.\nSource SHA256: '+hashlib.sha256(src.read_bytes()).hexdigest()+'\n')
-          f=next(x for x in json.loads(geo.read_text())['features'] if x['properties'].get('ADM0_A3')=='TUR' or x['properties'].get('ISO_A3')=='TUR')
-          g=f['geometry'];polys=g['coordinates'] if g['type']=='MultiPolygon' else [g['coordinates']]
-          # local azimuthal equidistant projection centered on Istanbul; scale only the decorative map.
+          ftrs=json.loads(geo.read_text())['features']
           lat0,lon0=map(math.radians,(41.0082,28.9784))
           def proj(pt):
            lon,lat=map(math.radians,pt[:2]);dl=lon-lon0;c=math.acos(max(-1,min(1,math.sin(lat0)*math.sin(lat)+math.cos(lat0)*math.cos(lat)*math.cos(dl))));k=c/math.sin(c) if c>1e-10 else 1
            return k*math.cos(lat)*math.sin(dl),-k*(math.cos(lat0)*math.sin(lat)-math.sin(lat0)*math.cos(lat)*math.cos(dl))
-          paths=[[list(map(proj,ring)) for ring in poly] for poly in polys];xs=[x for poly in paths for ring in poly for x,y in ring];scale=29.15/(max(xs)-min(xs));d=' '.join('M'+' L'.join(f'{x*scale:.4f} {y*scale:.4f}' for x,y in ring)+' Z' for poly in paths for ring in poly if len(ring)>2)
-          p=Path('src/app/app.component.html');s=p.read_text();assert s.count('__TURKEY_PATH__')==1;p.write_text(s.replace('__TURKEY_PATH__',d));print('Catalog:',len(stars),'stars; Turkey width 29.15 units')
+          def paths(code):
+           f=next(x for x in ftrs if x['properties'].get('ADM0_A3')==code or x['properties'].get('ISO_A3')==code)
+           g=f['geometry'];polys=g['coordinates'] if g['type']=='MultiPolygon' else [g['coordinates']]
+           return [[list(map(proj,ring)) for ring in poly] for poly in polys]
+          tr=paths('TUR');cz=paths('CZE');xs=[x for poly in tr for ring in poly for x,y in ring];scale=58.3/(max(xs)-min(xs))
+          def shape(pp):
+           pts=[(x*scale,y*scale) for poly in pp for ring in poly for x,y in ring];xs,ys=zip(*pts);d=' '.join('M'+' L'.join(f'{x*scale:.5f} {y*scale:.5f}' for x,y in ring)+' Z' for poly in pp for ring in poly)
+           return d,min(xs),min(ys),max(xs)-min(xs),max(ys)-min(ys)
+          d,x,y,w,h=shape(tr);e,a,b,c,j=shape(cz)
+          # flag emblem proportional to flag height G, centered flag rectangle in national bounds; all shapes clipped to national outline.
+          G=h;fx=x+(w-1.5*G)/2;cy=y+G/2;cx=fx+G/2;inner=cx+G/16;starx=cx+G*.5;R=G/8
+          star=' '.join(f'{starx+(R if i%2==0 else R*.381966)*math.cos(math.pi+i*math.pi/5):.5f},{cy+(R if i%2==0 else R*.381966)*math.sin(math.pi+i*math.pi/5):.5f}' for i in range(10))
+          flags=f'<defs><clipPath id="tr-flag-clip"><path d="{d}" fill-rule="evenodd" clip-rule="evenodd"/></clipPath><clipPath id="cz-flag-clip"><path d="{e}" fill-rule="evenodd" clip-rule="evenodd"/></clipPath></defs><g id="turkey-watermark"><path d="{d}" fill="#E30A17" fill-rule="evenodd"/><g clip-path="url(#tr-flag-clip)"><circle cx="{cx}" cy="{cy}" r="{G/4}" fill="white"/><circle cx="{inner}" cy="{cy}" r="{G/5}" fill="#E30A17"/><polygon points="{star}" fill="white"/></g></g><g id="czech-watermark"><path d="{e}" fill="#FFFFFF" fill-rule="evenodd"/><g clip-path="url(#cz-flag-clip)"><rect x="{a}" y="{b+j/2}" width="{c}" height="{j/2}" fill="#D7141A"/><path d="M{a} {b} L{a+c/2} {b+j/2} L{a} {b+j} Z" fill="#11457E"/></g></g>'
+          p=Path('src/app/app.component.html');s=p.read_text();assert s.count('__COUNTRY_FLAGS__')==1;p.write_text(s.replace('__COUNTRY_FLAGS__',flags));print('Catalog:',len(stars),'stars; Turkey width',w,'Czechia width',c,'common scale',scale)
 
           CATALOG
       - name: Verify full Turkish glyph coverage in bundled Cinzel
@@ -1715,7 +1760,7 @@ jobs:
              const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error',e.stack||e.message);});
              await page.clock.setFixedTime(new Date(ref.utc));
              await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
-             await page.waitForFunction(()=>document.getElementById('scientific-sun')?.getAttribute('data-alt')!=='-90'&&document.querySelector('#hour-scale text[visibility="visible"]'),null,{timeout:60000});
+             await page.waitForFunction(()=>document.getElementById('scientific-sun')?.getAttribute('data-alt')!=='-90'&&document.querySelector('#hour-scale text[data-active="true"]'),null,{timeout:60000});
              await page.locator('#orloj-info summary').click();
              await page.waitForFunction(()=>document.getElementById('iau-periods')?.getAttribute('data-count')==='13'&&document.querySelectorAll('#iau-periods [data-code]').length===13,null,{timeout:15000}).catch(async e=>{console.error('IAU readiness',await page.locator('#iau-periods').evaluate(el=>el.outerHTML),errors);throw e;});
              const actual=await page.evaluate(()=>{
@@ -1726,23 +1771,23 @@ jobs:
              for(const name of ['sun','moon']){
               assert.ok(Math.abs(actual[name].alt-ref[name].alt)<.25,`${ref.utc} ${name} altitude ${JSON.stringify(actual[name])} expected ${JSON.stringify(ref[name])}`);
               assert.ok(angleDiff(actual[name].az,ref[name].az)<.4,`${ref.utc} ${name} azimuth`);
-              assert.equal(actual[name].vis,actual[name].alt>=0?'visible':'hidden');
+              assert.equal(actual[name].vis,name==='sun'||actual[name].alt>=0?'visible':'hidden');
               const p=actual[name].xy.match(/translate\(([-\d.e+]+) ([-\d.e+]+)\)/);assert.ok(p);
-              const rad=Math.PI/180,rho=291.5*Math.tan((90-actual[name].alt)*rad/2);
+              const rad=Math.PI/180,rho=185*(90-actual[name].alt)/180;
               assert.ok(Math.abs(+p[1]-rho*Math.sin(actual[name].az*rad))<.001);
               assert.ok(Math.abs(+p[2]+rho*Math.cos(actual[name].az*rad))<.001);
              }
              assert.equal(actual.periodCount,'13',JSON.stringify({actual,errors}));assert.equal(actual.labels.length,13,JSON.stringify({labels:actual.labels,errors}));assert.deepEqual(actual.labels.map(x=>x.code).sort(),['Ari','Tau','Gem','Cnc','Leo','Vir','Lib','Sco','Oph','Sgr','Cap','Aqr','Psc'].sort());assert.ok(actual.labels.every(x=>Number(x.days.replace(',','.'))>0&&Number(x.days.replace(',','.'))<60),JSON.stringify(actual.labels));assert.ok(actual.time.match(/^\d\d:\d\d:\d\d$/));
-             assert.ok(Math.abs(actual.watermark-29.15)<.02);assert.ok(!actual.oldStar&&!actual.oldMap&&!actual.oldRays);
-             const lum=c=>{const v=c.map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};const bgLum=lum(actual.bg.slice(1).match(/../g).map(x=>parseInt(x,16)));assert.ok(actual.nums.every(n=>{const f=lum(n.fill.match(/\d+/g).slice(0,3).map(Number));return (Math.max(f,bgLum)+.05)/(Math.min(f,bgLum)+.05)>=4.45&&n.font==='30px'&&n.weight==='600'}),JSON.stringify(actual.nums));assert.equal(await page.locator('#hour-scale text[visibility="visible"]').count(),1);assert.equal(await page.locator('#minute-scale text[visibility="visible"]').count(),1);assert.equal(await page.locator('#second-scale text[visibility="visible"]').count(),1);assert.ok(await page.locator('#scientific-zodiac [data-zodiac]').evaluateAll(xs=>xs.every(x=>getComputedStyle(x).fill==='rgb(255, 218, 99)')));
+             assert.ok(Math.abs(actual.watermark-58.3)<.02);assert.ok(!actual.oldStar&&!actual.oldMap&&!actual.oldRays);
+             const lum=c=>{const v=c.map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};const bgLum=lum(actual.bg.slice(1).match(/../g).map(x=>parseInt(x,16)));assert.ok(actual.nums.every(n=>{const f=lum(n.fill.match(/\d+/g).slice(0,3).map(Number));return (Math.max(f,bgLum)+.05)/(Math.min(f,bgLum)+.05)>=4.45&&(n.kind==='hour-scale'?n.font==='19px'&&['600','800'].includes(n.weight):n.font==='26px'&&n.weight==='600')}),JSON.stringify(actual.nums));assert.equal(await page.locator('#hour-scale text[data-active="true"]').count(),1);assert.equal(await page.locator('#minute-scale text[visibility="visible"]').count(),1);assert.equal(await page.locator('#second-scale').count(),0);assert.equal(await page.locator('#hour-scale text').count(),24);assert.equal(await page.locator('#scientific-zodiac [data-zodiac]').count(),13);assert.equal(await page.locator('#floating-hour-hand use[href="#handData"]').count(),1);assert.equal(await page.locator('#czech-watermark').count(),1);assert.equal(await page.locator('#civil-clock').textContent(),new Date(new Date(ref.utc).getTime()+10800000).toISOString().slice(11,19));assert.ok(await page.locator('#scientific-zodiac [data-zodiac]').evaluateAll(xs=>xs.every(x=>getComputedStyle(x).fill==='rgb(255, 218, 99)')));
              assert.equal(actual.stars.length,Number(await page.locator('#live-stars').getAttribute('data-count')));assert.ok(actual.stars.length<=40);assert.ok(actual.stars.every(s=>s.alt>0));
              assert.ok(actual.stars.length>=20,`Expected catalog stars at ${ref.utc}`);
              if(ref.sun.alt>0 || ref.sun.alt<-18){assert.ok(actual.stars.length>=20,JSON.stringify({utc:ref.utc,rendered:actual.stars.length,computed:await page.locator('#live-stars').getAttribute('data-count'),errors}));if(ref.sun.alt<-18)assert.ok(bgLum<.03);
-              const star=page.locator('#live-stars [data-star]').first();await star.focus();await page.keyboard.press('Enter');await page.locator('#star-detail').waitFor();assert.ok((await page.locator('#star-detail').innerText()).includes('Görünür kadir'));await page.locator('#star-detail button').click();
+              const star=page.locator('#live-stars [data-star]').first();await star.focus();await page.keyboard.press('Enter');await page.locator('#star-detail').waitFor();assert.ok((await page.locator('#star-detail').innerText()).includes('Parlaklık:'));await page.locator('#star-detail button').click();
              }
              assert.deepEqual(errors,[]);console.log('PASS Swiss Ephemeris topocentric and browser checks',ref.utc,actual.stars.length);await page.close();
             }
-            const live=await browser.newPage({viewport:{width:1000,height:1000},locale:'tr-TR'});await live.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});await live.waitForSelector('#hour-scale text[visibility="visible"]');const first=await live.locator('#local-sidereal').textContent();await live.waitForTimeout(2200);assert.notEqual(await live.locator('#local-sidereal').textContent(),first);await live.close();
+            const live=await browser.newPage({viewport:{width:1000,height:1000},locale:'tr-TR'});await live.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});await live.waitForSelector('#hour-scale text[data-active="true"]');const first=await live.locator('#local-sidereal').textContent();await live.waitForTimeout(2200);assert.notEqual(await live.locator('#local-sidereal').textContent(),first);await live.close();
            } finally {await browser.close();}
           })().catch(e=>{console.error(e);process.exit(1)});
 
