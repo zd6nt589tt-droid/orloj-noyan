@@ -639,7 +639,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           npm ci --legacy-peer-deps --no-audit --no-fund
-          npm install --no-save --package-lock=false --legacy-peer-deps --no-audit --no-fund astronomy-engine@2.1.19
+          # Install only the pinned Astronomy Engine tarball, without re-resolving Angular dependencies.
+          ae_tmp=$(mktemp -d)
+          npm pack astronomy-engine@2.1.19 --pack-destination "$ae_tmp" --silent
+          mkdir -p node_modules/astronomy-engine
+          tar -xzf "$ae_tmp/astronomy-engine-2.1.19.tgz" -C node_modules/astronomy-engine --strip-components=1
+          node -e "const assert=require('assert'); assert.equal(require('./node_modules/astronomy-engine/package.json').version,'2.1.19'); const lock=require('./package-lock.json'); for(const n of ['@angular/core','@tubular/ng-widgets']) { const v=lock.packages?.['node_modules/'+n]?.version || lock.dependencies[n].version; assert.equal(require(n+'/package.json').version,v); console.log(n,v,'matches lockfile'); } const ae=require('astronomy-engine'); assert.equal(typeof ae.Equator,'function');"
+          rm -rf "$ae_tmp"
           npx ng build --configuration production --localize=false --base-href /
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname "license*" -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
