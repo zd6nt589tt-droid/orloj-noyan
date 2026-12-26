@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V21
+name: Build and deploy Orloj Istanbul V22
 on:
   push:
     branches: [main]
@@ -21,7 +21,7 @@ jobs:
           repository: kshetline/prague-clock
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
-      - name: Apply Istanbul V21 modifications
+      - name: Apply Istanbul V22 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -156,7 +156,7 @@ jobs:
           npx ng build --configuration production --localize=false --base-href /
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V21 modifications: Istanbul location and timezone; no added dial minute/second rings; live Istanbul clock in footer; IAU solar constellation crossings mapped onto original ecliptic wheel; enlarged Sun and Moon; white background and Cinzel footer. Original mechanisms and globe retained.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V22 modifications: Istanbul location and timezone; no added dial minute/second rings; live Istanbul clock in footer; IAU solar constellation crossings mapped onto original ecliptic wheel; enlarged Sun and Moon; white background and Cinzel footer. Original mechanisms and globe retained.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
@@ -175,15 +175,22 @@ jobs:
             try {
               const p=await b.newPage({viewport:{width:393,height:852},timezoneId:'America/New_York'});
               await p.clock.setFixedTime(new Date('2026-12-26T14:38:21Z'));
-              await p.goto('http://localhost:8765');
-              await p.waitForFunction(()=>document.querySelectorAll('#symbols > g').length===13 && document.querySelector('.ist-clock')?.textContent.trim()==='17:38:21',null,{timeout:60000});
+              p.on('pageerror', e=>console.log('PAGE ERROR:',e.stack || e.message));
+              p.on('console', m=>{if(m.type()==='error'||m.type()==='warning')console.log('BROWSER:',m.type(),m.text());});
+              p.on('requestfailed', r=>console.log('REQUEST FAILED:',r.url(),r.failure()?.errorText));
+              await p.goto('http://localhost:8765', {waitUntil:'domcontentloaded'});
+              await p.waitForTimeout(5000);
+              console.log('DIAGNOSTICS:', JSON.stringify(await p.evaluate(()=>({url:location.href, title:document.title, zodiacCount:document.querySelectorAll('#symbols > g').length, clock:document.querySelector('.ist-clock')?.textContent, date:document.querySelector('.ist-date')?.textContent, handCount:document.querySelectorAll('#hand').length, body:document.body.innerText.slice(0,3000)}))));
+              await p.screenshot({path:'/tmp/orloj-v22.png',fullPage:true,timeout:15000});
+              await p.waitForFunction(()=>document.querySelectorAll('#symbols > g').length===13,null,{timeout:20000}).catch(e=>{throw new Error('ZODIAC COUNT CHECK FAILED: '+e.message);});
+              await p.waitForFunction(()=>document.querySelector('.ist-clock')?.textContent.trim()==='17:38:21',null,{timeout:20000}).catch(e=>{throw new Error('ISTANBUL CLOCK CHECK FAILED: '+e.message);});
               assert.equal(await p.locator('#minute-scale, .ist-minute, .ist-second-on').count(),0);
               assert.equal(await p.locator('#hand').count(),1);
               assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(),1);
               assert.ok((await p.locator('#ist-footer').innerText()).includes('UTC+3'));
               assert.ok((await p.locator('.ist-date').textContent()).includes('26 Aralık 2026'));
               assert.equal(await p.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
-              await p.screenshot({path:'/tmp/orloj-v21.png',fullPage:true});
+              await p.screenshot({path:'/tmp/orloj-v22.png',fullPage:true});
               await p.clock.setFixedTime(new Date('2026-12-26T21:00:00Z'));
               await p.waitForFunction(()=>document.querySelector('.ist-date')?.textContent.includes('27 Aralık 2026'));
               await p.waitForFunction(()=>document.querySelector('.ist-clock')?.textContent.trim()==='00:00:00');
@@ -196,8 +203,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v21-preview
-          path: /tmp/orloj-v21.png
+          name: orloj-v22-preview
+          path: /tmp/orloj-v22.png
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         with:
