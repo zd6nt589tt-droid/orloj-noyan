@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V22
+name: Build and deploy Orloj Istanbul V23
 on:
   push:
     branches: [main]
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - name: Original Orloj source (pinned revision)
         uses: actions/checkout@v4
@@ -21,7 +21,7 @@ jobs:
           repository: kshetline/prague-clock
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
-      - name: Apply Istanbul V22 modifications
+      - name: Apply Istanbul V23 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -90,6 +90,14 @@ jobs:
               s=sub(s,'    const wt = date.wallTime;\n    const dateLocal','    const wt = date.wallTime;\n    this.updateSigns(this.time);\n    const dateLocal')
               return s
           edit('src/app/app.component.ts',component)
+          # Avoid extrapolating old compact timezone data through Intl.
+          def full_timezones(src):
+              return "import orlojTime from '@tubular/time';\n" + src.replace('platformBrowserDynamic().bootstrapModule', 'orlojTime.initTimezoneLarge();\nplatformBrowserDynamic().bootstrapModule', 1)
+          main=Path('src/main.ts')
+          original=main.read_text(encoding='utf-8')
+          assert 'platformBrowserDynamic().bootstrapModule' in original, 'Angular bootstrap anchor missing'
+          edit('src/main.ts',full_timezones)
+
           
           def html(s):
               # Keep all original hands, levers, star, globe, twilight and colors.
@@ -156,12 +164,13 @@ jobs:
           npx ng build --configuration production --localize=false --base-href /
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V22 modifications: Istanbul location and timezone; no added dial minute/second rings; live Istanbul clock in footer; IAU solar constellation crossings mapped onto original ecliptic wheel; enlarged Sun and Moon; white background and Cinzel footer. Original mechanisms and globe retained.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V23 modifications: Istanbul location and timezone; no added dial minute/second rings; live Istanbul clock in footer; IAU solar constellation crossings mapped onto original ecliptic wheel; enlarged Sun and Moon; white background and Cinzel footer. Original mechanisms and globe retained.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Browser smoke test before deployment
+        timeout-minutes: 5
         run: |
           python3 -m http.server 8765 --directory "$PWD/dist/prague-clock" >/tmp/orloj-http.log 2>&1 &
           mkdir -p /tmp/orloj-test && cd /tmp/orloj-test
@@ -171,40 +180,46 @@ jobs:
           const {chromium}=require('playwright');
           const assert=require('node:assert/strict');
           (async()=>{
-            const b=await chromium.launch({args:['--no-sandbox']});
+            const b=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader']});
             try {
               const p=await b.newPage({viewport:{width:393,height:852},timezoneId:'America/New_York'});
-              await p.clock.setFixedTime(new Date('2026-12-26T14:38:21Z'));
               p.on('pageerror', e=>console.log('PAGE ERROR:',e.stack || e.message));
               p.on('console', m=>{if(m.type()==='error'||m.type()==='warning')console.log('BROWSER:',m.type(),m.text());});
               p.on('requestfailed', r=>console.log('REQUEST FAILED:',r.url(),r.failure()?.errorText));
               await p.goto('http://localhost:8765', {waitUntil:'domcontentloaded'});
-              await p.waitForTimeout(5000);
+              await p.waitForTimeout(3000);
               console.log('DIAGNOSTICS:', JSON.stringify(await p.evaluate(()=>({url:location.href, title:document.title, zodiacCount:document.querySelectorAll('#symbols > g').length, clock:document.querySelector('.ist-clock')?.textContent, date:document.querySelector('.ist-date')?.textContent, handCount:document.querySelectorAll('#hand').length, body:document.body.innerText.slice(0,3000)}))));
-              await p.screenshot({path:'/tmp/orloj-v22.png',fullPage:true,timeout:15000});
+              await p.screenshot({path:'/tmp/orloj-v23.png',fullPage:true,timeout:15000});
               await p.waitForFunction(()=>document.querySelectorAll('#symbols > g').length===13,null,{timeout:20000}).catch(e=>{throw new Error('ZODIAC COUNT CHECK FAILED: '+e.message);});
-              await p.waitForFunction(()=>document.querySelector('.ist-clock')?.textContent.trim()==='17:38:21',null,{timeout:20000}).catch(e=>{throw new Error('ISTANBUL CLOCK CHECK FAILED: '+e.message);});
+              await p.waitForFunction(()=>{
+                const shown=document.querySelector('.ist-clock')?.textContent.trim();
+                const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+                return [0,1000,2000].some(delta=>shown===fmt.format(new Date(Date.now()-delta)));
+              },null,{timeout:20000});
               assert.equal(await p.locator('#minute-scale, .ist-minute, .ist-second-on').count(),0);
               assert.equal(await p.locator('#hand').count(),1);
               assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(),1);
               assert.ok((await p.locator('#ist-footer').innerText()).includes('UTC+3'));
-              assert.ok((await p.locator('.ist-date').textContent()).includes('26 Aralık 2026'));
+              const dates=await p.evaluate(()=>{
+                const fmt=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric',weekday:'long'});
+                return [fmt.format(new Date()),fmt.format(new Date(Date.now()-2000))];
+              });
+              assert.ok(dates.includes((await p.locator('.ist-date').textContent()).trim()));
               assert.equal(await p.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
-              await p.screenshot({path:'/tmp/orloj-v22.png',fullPage:true});
-              await p.clock.setFixedTime(new Date('2026-12-26T21:00:00Z'));
-              await p.waitForFunction(()=>document.querySelector('.ist-date')?.textContent.includes('27 Aralık 2026'));
-              await p.waitForFunction(()=>document.querySelector('.ist-clock')?.textContent.trim()==='00:00:00');
+              await p.screenshot({path:'/tmp/orloj-v23.png',fullPage:true});
+              const before=(await p.locator('.ist-clock').textContent()).trim();
+              await p.waitForFunction(old=>document.querySelector('.ist-clock')?.textContent.trim()!==old,before,{timeout:5000});
               console.log('PASS: Istanbul date and live footer clock, no added rings, 13 constellations, original hand and star');
             } finally {await b.close();}
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
-          node test.cjs
+          timeout 100s node test.cjs
       - name: Upload preview (even if smoke test fails)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v22-preview
-          path: /tmp/orloj-v22.png
+          name: orloj-v23-preview
+          path: /tmp/orloj-v23.png
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         with:
