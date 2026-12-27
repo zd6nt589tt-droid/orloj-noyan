@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V51
+name: Build and deploy Orloj Istanbul V52
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V51 modifications
+      - name: Apply Istanbul V52 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -282,20 +282,13 @@ jobs:
               s = s[:end] + moon + s[end:]
               end += len(moon)
               s = s[:end] + roman + s[end:]
-              # Continue actual sky geometry beyond the old rim, fade only outside r=250.
-              fade = '<radialGradient id="ist-edge-fade" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="286"><stop offset="0" stop-color="white"/><stop offset="0.8741258741" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient>'
-              s = sub(s, '<defs>', '<defs>' + fade)
-              s = sub(s, '<mask id="baseArea">\n          <g class="maskWhite">\n            <circle cx="0" cy="0" r="250"/>', '<mask id="baseArea" maskUnits="userSpaceOnUse" x="-286" y="-286" width="572" height="572">\n          <g>\n            <circle cx="0" cy="0" r="286" fill="url(#ist-edge-fade)"/>')
-              s = sub(s, 'self.midnightSunR ? self.midnightSunR : 250', 'self.midnightSunR ? self.midnightSunR : 286')
-              s = sub(s, '<circle cx="0" cy="0" r="250" class="baseCircle"/>', '')
-              s = sub(s, '<g id="unequalHourBorders" mask="url(\'#dayArea\')"', '<g mask="url(#baseArea)"><g id="unequalHourBorders" mask="url(\'#dayArea\')"')
-              s = sub(s, '          <g id="horizonBorder"', '          </g><g id="horizonBorder"')
+              # Keep the dial edge crisp; do not fade or extend geometry beyond the Roman-number boundary.
               return s
           edit('src/app/app.component.html', html)
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V51: maximized dial, Turkish labels, original sun/moon size, twin comet markers, vector Earth. */
+          /* Istanbul V52: maximized dial, Turkish labels, original sun/moon size, twin comet markers, vector Earth, crisp dial edge. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
           #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
@@ -306,7 +299,7 @@ jobs:
           .ist-sign { font-size:44px; font-weight:600; fill:#C5A987 !important; }
           .ist-oph { color:#C5A987; }
           .ist-event-label { font-family: Georgia, "Times New Roman", serif; letter-spacing:0; }
-          #time .timeText, #time .timeText tspan { fill:#FFECAE !important; stroke:#132532; stroke-width:0.8px; paint-order:stroke fill; }
+          #time .timeText, #time .timeText tspan { fill:#FFECAE !important; stroke:none !important; stroke-width:0 !important; }
           #ist-footer { flex:none; max-width:96vw; text-align:center; color:#453B2B; font:400 14px/1.24 Cinzel,Georgia,serif; padding:2px 8px 6px; }
           .ist-date { font-size:clamp(14px,2.35vw,25px); font-weight:600; text-transform:uppercase; }
           .ist-zone { font-size:clamp(12px,2.0vw,22px); letter-spacing:1px; margin-top:1px; }
@@ -329,7 +322,7 @@ jobs:
           #svg-wrapper .leverSymbol, #svg-wrapper .leverRafieSymbol { fill:#284F64; }
           #svg-wrapper .ist-sign { fill:#E5CA81 !important; }
           #svg-wrapper .ist-oph { color:#E5CA81; }
-          #time .timeText, #time .timeText tspan { fill:#FFECAE !important; stroke:#132532; stroke-width:0.8px; }
+          #time .timeText, #time .timeText tspan { fill:#FFECAE !important; stroke:none !important; stroke-width:0 !important; }
           ''', encoding='utf-8')
 
           p = Path('src/styles.scss')
@@ -359,7 +352,7 @@ jobs:
           a=t.index('function getHourArc('); b=t.index('interface CircleAttributes',a)
           t=t[:a]+'''function getHourArc(host: SvgHost, hour: number, asWedge = false, reverse = false): string {
             if (host.outerSunriseAngle == null) return '';
-            const outer=286, inner=TROPIC_RADIUS, lat=host.latitude*Math.PI/180;
+            const outer=250, inner=TROPIC_RADIUS, lat=host.latitude*Math.PI/180;
             const alt=-50/60*Math.PI/180;
             function points(h:number): string[] {
               const result:string[]=[];
@@ -383,9 +376,7 @@ jobs:
           }
 
           '''+t[b:]
-          # Border curves now extend naturally to the new edge. Day mask clips only below the horizon and inside the tropic.
-          t=sub(t,'createDayAreaMask(host, CLOCK_RADIUS);','createDayAreaMask(host, 286);')
-          t=t.replace('outerR !== CLOCK_RADIUS','outerR !== CLOCK_RADIUS && outerR !== 286').replace('outerR === CLOCK_RADIUS','(outerR === CLOCK_RADIUS || outerR === 286)')
+          # Keep the temporal-hour curves on the original dial radius so the astronomical bands remain visually correct.
 
           p.write_text(t,encoding='utf-8')
           p=Path('src/app/app.component.scss')
@@ -485,7 +476,7 @@ jobs:
             if(!base || !overlay || !footer || overlay.querySelectorAll('#symbols > g').length!==13){setTimeout(start,120);return;}
             if(document.getElementById('ist-comets'))return;
             ensureSunPaint(overlay);
-            overlay.querySelectorAll('#time .timeText, #time .timeText tspan').forEach(el => { el.style.setProperty('fill', '#FFECAE', 'important'); el.style.setProperty('stroke', '#132532', 'important'); el.style.setProperty('stroke-width', '0.8px', 'important'); });
+            overlay.querySelectorAll('#time .timeText, #time .timeText tspan').forEach(el => { el.style.setProperty('fill', '#FFECAE', 'important'); el.style.setProperty('stroke', 'none', 'important'); el.style.setProperty('stroke-width', '0', 'important'); });
             ensureVectorEarth(overlay);
             const mk=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
             const svg=mk('svg',{id:'ist-comets',viewBox:'-300 -300 600 600','aria-hidden':'true'},wrapper);
@@ -545,7 +536,7 @@ jobs:
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V51: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; continuous projected sky fade beyond the Roman boundary; exact temporal-hour curves; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V52: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; exact temporal-hour curves on the original dial radius; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet; crisp non-faded dial edge.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -626,13 +617,12 @@ jobs:
               const clockTexts = await p.locator('.ist-date .ist-clock').allTextContents(); assert.equal(clockTexts.length,2); for(const value of clockTexts) assert.match(value, /^\d{2}:\d{2}:\d{2}$/);
               const stable=await p.locator('.ist-clock').evaluateAll(nodes=>nodes.map(el=>{const digits=Array.from(el.children).filter(e=>!e.classList.contains('ist-colon')).map(e=>e.getBoundingClientRect().width);return {count:digits.length,spread:Math.max(...digits)-Math.min(...digits)};}));
               assert.equal(stable.length,2); assert.ok(stable.every(v=>v.count===6&&v.spread<0.1),JSON.stringify(stable));
-              assert.equal(await p.locator('#ist-edge-fade').count(),1);
+              assert.equal(await p.locator('#ist-edge-fade').count(),0);
+              assert.equal(await p.locator('#unequalHourAreas > circle.unequalHour6').getAttribute('r'),'250');
               assert.equal(await p.locator('#ist-edge-bloom').count(),0);
-              assert.equal(await p.locator('#baseArea circle[r="286"]').count(),1);
-              assert.equal(await p.locator('#unequalHourAreas > circle.unequalHour6').getAttribute('r'),'286');
-              assert.equal(await p.locator('#baseCircles circle[r="250"]').count(),0);
               assert.equal(await p.locator('#ist-sun-gold-core').count(),1);
               assert.equal(await p.locator('#time .timeText').first().evaluate(e=>getComputedStyle(e).fill),'rgb(255, 236, 174)');
+              assert.ok(await p.locator('#time .timeText, #time .timeText tspan').evaluateAll(nodes=>nodes.every(e=>getComputedStyle(e).stroke==='none')),'Roman numerals must have no outline');
               for(const [hour,minute,expectedZone] of [[6,40,'night'],[7,10,'twilight'],[8,25,'twilight'],[8,31,'day'],[17,39,'day'],[17,46,'twilight'],[19,18,'twilight'],[19,26,'night']]) {
                 const q=await b.newPage({viewport:{width:393,height:852},timezoneId:'Europe/Istanbul'});
                 try {
