@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V31
+name: Build and deploy Orloj Istanbul V32
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V31 modifications
+      - name: Apply Istanbul V32 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -279,6 +279,13 @@ jobs:
               const tau=Math.PI*2;
               let w=0,h=0,dpr=0;
               const sprites=new Map();
+              const outerGlyphs=Array.from(svg.querySelectorAll('path,polygon,polyline,text,use')).filter(el=>{
+                if(el.closest('defs,clipPath,mask,pattern,symbol')) return false;
+                const c=getComputedStyle(el).fill.match(/rgba?\(\s*(\d+)[, ]+\s*(\d+)[, ]+\s*(\d+)/);
+                if(!c || +c[1]<100 || +c[1]<+c[3]*1.15 || +c[2]<+c[3]*1.05) return false;
+                const b=el.getBoundingClientRect(), r=canvas.getBoundingClientRect(), size=Math.min(r.width,r.height);
+                return size>0 && Math.hypot(b.left+b.width/2-r.left-r.width/2,b.top+b.height/2-r.top-r.height/2)/size>.42 && Math.max(b.width,b.height)<size*.13;
+              });
               function glow(x,y,r,inner,outer,alpha) {
                 if(r<=0 || alpha<=0) return;
                 const key=inner+'|'+outer;
@@ -305,11 +312,12 @@ jobs:
                   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
                   const size=Math.min(w,h), unit=size/700, cx=w/2,cy=h/2;
                   // Both fixed circular paths are invisible. XII = zero, clockwise.
-                  const mr=size*.374, sr=size*.429;
+                  const mr=size*.397, sr=size*.460;
                   const t=Date.now()/1000, second=((t%60)+60)%60, minute=Math.floor(t/60)%60;
                   const pos=(angle,r)=>[cx+Math.sin(angle)*r,cy-Math.cos(angle)*r];
-                  const [mx,my]=pos(minute*tau/60,mr);
-                  ctx.globalAlpha=1; ctx.fillStyle='#EACD87'; ctx.beginPath();ctx.arc(mx,my,Math.max(2.1,4.3*unit),0,tau);ctx.fill();
+                  const [mx,my]=pos(minute*tau/60,mr-size*.013);
+                  const [ex,ey]=pos(minute*tau/60,mr+size*.013);
+                  ctx.globalAlpha=1; ctx.strokeStyle='#EACD87'; ctx.lineWidth=Math.max(1.5,3.3*unit); ctx.lineCap='butt'; ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(ex,ey);ctx.stroke();
                   // Swift–Tuttle: a greenish coma, blue ion trail, and warm dust.
                   // A continuous clock-derived head with nonrigid, fading particle trails.
                   for(let i=89;i>=0;i--) {
@@ -329,6 +337,29 @@ jobs:
                   glow(x,y,(9.5+.7*Math.sin(t*3.2))*unit,'rgba(235,255,230,.96)','rgba(104,213,155,.72)',1);
                   glow(x,y,4.6*unit,'rgba(255,255,255,1)','rgba(210,255,222,.92)',1);
                   ctx.globalAlpha=1;ctx.fillStyle='#FFFFF5';ctx.beginPath();ctx.arc(x,y,Math.max(1,1.7*unit),0,tau);ctx.fill();
+                  // Knock out outer numeral silhouettes so the comet passes behind them.
+                  ctx.save(); ctx.globalCompositeOperation='destination-out'; ctx.globalAlpha=1;
+                  ctx.fillStyle='#000'; ctx.strokeStyle='#000';
+                  for (const el of outerGlyphs) {
+                    if (el.closest('defs,clipPath,mask,pattern,symbol')) continue;
+                    try {
+                      const b=el.getBoundingClientRect(), dx=b.left+b.width/2-rect.left-cx, dy=b.top+b.height/2-rect.top-cy;
+                      const rr=Math.hypot(dx,dy)/size;
+                      if(rr<.438 || rr>.485 || Math.max(b.width,b.height)>size*.13 || !b.width || !b.height) continue;
+                      const cs=getComputedStyle(el), col=cs.fill.match(/rgba?\(\s*(\d+)[, ]+\s*(\d+)[, ]+\s*(\d+)/);
+                      if(!col || +col[1]<100 || +col[1]<+col[3]*1.15 || +col[2]<+col[3]*1.05) continue;
+                      if(el.localName==='path') {
+                        const m=el.getScreenCTM(); if(!m) continue;
+                        ctx.setTransform(dpr*m.a,dpr*m.b,dpr*m.c,dpr*m.d,dpr*(m.e-rect.left),dpr*(m.f-rect.top));
+                        ctx.fill(new Path2D(el.getAttribute('d')||''),cs.fillRule==='evenodd'?'evenodd':'nonzero');
+                        ctx.setTransform(dpr,0,0,dpr,0,0);
+                      } else {
+                        // Conservative occlusion for text/use glyphs on older SVG implementations.
+                        ctx.fillRect(b.left-rect.left,b.top-rect.top,b.width,b.height);
+                      }
+                    } catch(e) { /* unsupported glyph: keep animation running */ }
+                  }
+                  ctx.restore();
                   canvas.dataset.minute=String(minute);canvas.dataset.second=String(second);
                 }
               }
@@ -346,7 +377,7 @@ jobs:
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V31 modifications: Istanbul location and timezone; browser title set to Prag Astronomik Saati; matte palette; discrete minute dot and animated Swift-Tuttle second indicator without new rings, ticks or numerals; live Istanbul clock in footer; 13 solar constellations mapped onto the original ecliptic wheel; enlarged zodiac glyphs tuned to the real-clock photo; enlarged Sun and Moon; white background; simplified footer credits; Istanbul sunrise, sunset, apparent local sidereal time and elapsed days in current solar constellation.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V32 modifications: Istanbul location and timezone; browser title set to Prag Astronomik Saati; matte palette; discrete short radial minute mark and animated Swift-Tuttle second indicator without new rings, ticks or numerals; live Istanbul clock in footer; 13 solar constellations mapped onto the original ecliptic wheel; enlarged zodiac glyphs tuned to the real-clock photo; enlarged Sun and Moon; white background; simplified footer credits; Istanbul sunrise, sunset, apparent local sidereal time and elapsed days in current solar constellation.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -380,7 +411,7 @@ jobs:
                 handCount: document.querySelectorAll('#hand').length,
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v31.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v32.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
               assert.equal(await p.locator('#minute-scale, .ist-minute, .ist-second-on').count(), 0);
               await p.waitForFunction(() => document.querySelector('#ist-swift-tuttle')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-swift-tuttle'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
@@ -417,8 +448,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v31-preview
-          path: /tmp/orloj-v31.png
+          name: orloj-v32-preview
+          path: /tmp/orloj-v32.png
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
