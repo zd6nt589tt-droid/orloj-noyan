@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V45
+name: Build and deploy Orloj Istanbul V45.1
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V45 modifications
+      - name: Apply Istanbul V45.1 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -230,7 +230,7 @@ jobs:
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V45: maximized dial, Turkish labels, original sun/moon size, twin comet markers. */
+          /* Istanbul V45.1: maximized dial, Turkish labels, original sun/moon size, twin comet markers. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
           #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
@@ -414,7 +414,7 @@ jobs:
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V45: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V45.1: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -425,7 +425,7 @@ jobs:
         timeout-minutes: 18
         run: |
           python3 -m http.server 8765 --directory "$PWD/dist/prague-clock" >/tmp/orloj-http.log 2>&1 &
-          mkdir -p /tmp/orloj-test /tmp/orloj-v45 && cd /tmp/orloj-test
+          mkdir -p /tmp/orloj-test /tmp/orloj-v45-1 && cd /tmp/orloj-test
           npm install --no-audit --no-fund playwright@1.51.1
           npx playwright install --with-deps chromium
           cat > test.cjs <<'JS'
@@ -450,7 +450,7 @@ jobs:
                 comets: !!document.getElementById('ist-comets'),
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v45/phone-initial.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v45-1/phone-initial.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
                             await p.waitForFunction(() => document.querySelector('#ist-comets')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-comets'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
               assert.equal(await p.locator('#outerRingBackground,#outerRingTextPath,#outerCircle,#outerRingNumbers,.ring-gap,#innerCircle,#ist-dial-clip').count(),0);
@@ -483,7 +483,7 @@ jobs:
               assert.match(await p.locator('.ist-solar').innerText(),/BURCUNDA.*\d+\.\d{2} \/ \d+\.\d{2} GÜN/);
               assert.ok(await p.locator('.ist-data').count() === 2);
               assert.match(await p.locator('.ist-data').nth(0).innerText(), /\d{2}:\d{2}.*\d{2}:\d{2}/);
-              assert.match(await p.locator('.ist-date').innerText(), /\d{2}:\d{2}:\d{2}/);
+              const clockTexts = await p.locator('.ist-date .ist-clock').allTextContents(); assert.equal(clockTexts.length,2); for(const value of clockTexts) assert.match(value, /^\d{2}:\d{2}:\d{2}$/);
               const stable=await p.locator('.ist-clock').evaluateAll(nodes=>nodes.map(el=>{const digits=Array.from(el.children).filter(e=>!e.classList.contains('ist-colon')).map(e=>e.getBoundingClientRect().width);return {count:digits.length,spread:Math.max(...digits)-Math.min(...digits)};}));
               assert.equal(stable.length,2); assert.ok(stable.every(v=>v.count===6&&v.spread<0.1),JSON.stringify(stable));
               assert.equal(await p.locator('#ist-edge-fade').count(),1);
@@ -505,7 +505,7 @@ jobs:
                       return {footerBottom:f.bottom,viewportHeight:innerHeight,oRadius:Math.hypot(o.e,o.f),oAngle:(Math.atan2(o.e,-o.f)*180/Math.PI+360)%360,overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
                     });
                     assert.ok(info.footerBottom<=info.viewportHeight+2,JSON.stringify(info));assert.ok(Math.abs(info.oRadius-263)<.1);assert.ok(Math.abs(info.oAngle-283.5)<.1);assert.ok(!info.overflow,JSON.stringify(info));
-                    await q.screenshot({path:`/tmp/orloj-v45/${name}-${hour}.png`,fullPage:true,timeout:15000});
+                    await q.screenshot({path:`/tmp/orloj-v45-1/${name}-${hour}.png`,fullPage:true,timeout:15000});
                     console.log('GEOMETRY',name,hour,JSON.stringify(info));
                   } finally {await q.close();}
                 }
@@ -522,8 +522,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v45-preview
-          path: /tmp/orloj-v45/
+          name: orloj-v45-1-preview
+          path: /tmp/orloj-v45-1/
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
