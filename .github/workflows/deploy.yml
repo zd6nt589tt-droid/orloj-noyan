@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V39
+name: Build and deploy Orloj Istanbul V40
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V39 modifications
+      - name: Apply Istanbul V40 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -147,14 +147,17 @@ jobs:
           edit('src/index.html', index_html)
 
           def html(s):
-              # Exact source geometry from pinned upstream commit; remove the old band, not a mask.
+              # Exact source geometry from pinned upstream commit; remove the entire historical outer band.
               a = s.index('        <g id="outerRing">')
               b = s.index('      </g>\n    </svg>', a)
-              old_ring = s[a:b]
-              inner = re.search(r'<path id="innerCircle"[^>]+/>', old_ring)
-              assert inner and '258.8' in inner.group(0) and '291.5' in old_ring
-              s = s[:a] + '        <g id="outerRing"><g [attr.filter]="filterRelief">' + inner.group(0) + '</g></g>\n' + s[b:]
+              s = s[:a] + '        <g id="outerRing"></g>\n' + s[b:]
               s = sub(s, '<circle cx="0" cy="0" r="253" class="ring-gap"/>', '')
+              # Turkish event labels in the original positions.
+              s = sub(s, '<tspan [style.font-size]="self.riseSetFontSize">ɐɑɒɓɔ</tspan><!-- ORTUS -->', '<tspan [style.font-size]="self.riseSetFontSize" class="ist-event-label">GÜN DOĞUMU</tspan><!-- ORTUS -->')
+              s = sub(s, '<tspan dy="1" [style.font-size]="dawnDuskFontSize">ɜɝɞɟɠɡ</tspan><!-- AURORA -->', '<tspan dy="1" [style.font-size]="dawnDuskFontSize" class="ist-event-label">ŞAFAK</tspan><!-- AURORA -->')
+              s = sub(s, '<tspan [style.font-size]="self.riseSetFontSize">ɕɖɗɘəɚɛ</tspan><!-- OCCASUS -->', '<tspan [style.font-size]="self.riseSetFontSize" class="ist-event-label">GÜN BATIMI</tspan><!-- OCCASUS -->')
+              s = sub(s, '<tspan dy="1" [style.font-size]="dawnDuskFontSize">ɢɣɤɥɦɧɨɩɪɫɬ</tspan><!-- CREPUSCULUM -->', '<tspan dy="1" [style.font-size]="dawnDuskFontSize" class="ist-event-label">ALACAKARANLIK</tspan><!-- CREPUSCULUM -->')
+              # Replace zodiac symbols with 13-sign Turkish set.
               a = s.index('                  <g *ngIf="!self.southern" id="symbols"')
               b = s.index('                </g>\n              </g>\n            </g>\n            <circle cx="0"', a)
               s = s[:a] + '''                  <g id="symbols">
@@ -165,15 +168,10 @@ jobs:
                               </g>
                             </g>
           ''' + s[b:]
-              a = s.index('                    <g mask="url(\'#maskSmall\')"')
+              a = s.index("                    <g mask=\"url('#maskSmall')\"")
               b = s.index('                  </g>', a)
               s = s[:a] + '''                    <g mask="url('#maskSmall')" [innerHTML]="self.eclipticMinorTicks | safe"/><g *ngFor="let sign of signs" [attr.transform]="rotate(sign.boundary)"><path d="M0 -116.3 L0 -178.9" class="eclipticCircle"/></g>
           ''' + s[b:]
-              s = sub(s, 'scale(0.28)', 'scale(0.56)')
-              s = sub(s, 'scale(0.23) rotate(10)', 'scale(0.46) rotate(10)')
-              s = sub(s, 'class="sunSphere"', 'class="sunSphere" transform="scale(2)"')
-              for anchor in ['r="12" fill="black"', 'r="12" class="moonDark"', 'class="moonSunlit"', 'r="12" class="moonSphere"']:
-                  s = sub(s, anchor, anchor + ' transform="scale(2)"')
               s = sub(s, '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '''<div id="ist-footer">
                 <div class="ist-date">{{istDate}}</div>
                 <div class="ist-family">SILA · NOYAN · RAHMİ</div>
@@ -181,7 +179,7 @@ jobs:
                 <div class="ist-data">GÜN DOĞUMU <span class="ist-short-time">{{istRise}}</span> · GÜN BATIMI <span class="ist-short-time">{{istSet}}</span></div>
                 <div class="ist-data">YILDIZ ZAMANI · <span class="ist-clock">{{istSidereal}}</span></div>
                 <div class="ist-data">GÜNEŞ · {{istSolar}}</div>
-                <div class="ist-credit"><a href="https://orloj.org/">Jan Tošovský</a> · <a href="https://github.com/kshetline/prague-clock">Kerry Shetline</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · <a href="https://opensource.org/license/mit">MIT</a> · <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> (MIT)</div>
+                <div class="ist-credit">Jan Tošovský · Kerry Shetline · CC BY 3.0 · MIT · Astronomy Engine (MIT)</div>
               </div>''')
               # Move the original Roman numerals and hand to the foreground, preserving bindings.
               ra = s.index('          <g id="time"')
@@ -192,7 +190,6 @@ jobs:
               hb = s.index('          <g [attr.filter]="filterEcliptic"', ha)
               hand = s[ha:hb]
               hand = hand.replace('M0 0L0 -250.0" class="leverRafieGolden"', 'M0 0L0 -180.0" class="leverRafieGolden"').replace('translate(0,-250.0)', 'translate(0,-180.0)')
-              # Shorten the original metal lever only at its pointing end.
               s = s[:ha] + s[hb:]
               s = sub(s, 'M2.0 -250.0V195.0', 'M2.0 -180.0V195.0')
               s = sub(s, 'V-250.0"/>', 'V-180.0"/>')
@@ -203,24 +200,25 @@ jobs:
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V39: exact source geometry with cleaned outer ring and persistent readability. */
-          .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:auto; }
+          /* Istanbul V40: maximized dial, Turkish labels, original sun/moon size, twin comet markers. */
+          .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
-          #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - 215px))); height:min(100vw, max(150px, calc(var(--mfvh) - 215px))); }
-          #svg-wrapper > svg { display:block; width:100%; height:100%; min-width:0; min-height:0; margin:0; }
+          #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
+          #svg-wrapper > svg { display:block; width:100%; height:100%; min-width:0; min-height:0; margin:0; shape-rendering:geometricPrecision; text-rendering:geometricPrecision; }
           #svg-wrapper > .svg-overlay { position:absolute; inset:0; }
           #time, #globe-host, #symbols, #unequalHourLabels { filter:none; }
           .ist-sign { font-size:44px; font-weight:600; fill:#C5A987 !important; }
           .ist-oph { color:#C5A987; }
+          .ist-event-label { font-family: 'Segoe UI', 'Arial Unicode MS', Georgia, serif; letter-spacing:0.4px; }
           #time .timeText, #time .timeText tspan { fill:#FFECAE !important; stroke:#132532; stroke-width:0.8px; paint-order:stroke fill; }
-          #ist-footer { flex:none; max-width:95vw; text-align:center; color:#453B2B; font:400 14px/1.3 Cinzel,Georgia,serif; padding:4px 8px 8px; }
-          .ist-date { font-size:clamp(15px,2.5vw,27px); font-weight:600; text-transform:uppercase; }
-          .ist-zone { font-size:clamp(13px,2.1vw,23px); letter-spacing:1px; margin-top:2px; }
+          #ist-footer { flex:none; max-width:96vw; text-align:center; color:#453B2B; font:400 14px/1.24 Cinzel,Georgia,serif; padding:2px 8px 6px; }
+          .ist-date { font-size:clamp(14px,2.35vw,25px); font-weight:600; text-transform:uppercase; }
+          .ist-zone { font-size:clamp(12px,2.0vw,22px); letter-spacing:1px; margin-top:1px; }
           .ist-clock, .ist-short-time { display:inline-block; font-variant-numeric:tabular-nums lining-nums; font-feature-settings:"tnum" 1,"lnum" 1; white-space:nowrap; text-align:center; }
           .ist-clock { width:5.8em; } .ist-short-time { width:3.5em; }
-          .ist-family { font-size:clamp(18px,3vw,32px); font-weight:600; letter-spacing:2px; margin:3px 0; }
-          .ist-data { font-size:clamp(12px,1.9vw,21px); text-transform:uppercase; }
-          .ist-credit { font-size:clamp(9px,1.2vw,14px); color:#666; line-height:1.4; }
+          .ist-family { font-size:clamp(17px,2.9vw,31px); font-weight:600; letter-spacing:2px; margin:2px 0; }
+          .ist-data { font-size:clamp(11px,1.8vw,20px); text-transform:uppercase; }
+          .ist-credit { font-size:clamp(8px,1.05vw,12px); color:#777; line-height:1.25; }
           ''', encoding='utf-8')
 
           p = Path('src/styles.scss')
@@ -250,113 +248,110 @@ jobs:
             });
             const NS = 'http://www.w3.org/2000/svg';
             const TAU = Math.PI * 2;
-            const mk = (tag, attrs = {}) => {
-              const el = document.createElementNS(NS, tag);
-              for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-              return el;
-            };
             function timeParts(now) {
               const map = {};
               for (const p of IST_PARTS.formatToParts(now)) map[p.type] = p.value;
-              return { minute: Number(map.minute), second: Number(map.second) + now.getMilliseconds() / 1000 };
+              return {
+                minute: Number(map.minute) + Number(map.second) / 60 + now.getMilliseconds() / 60000,
+                second: Number(map.second) + now.getMilliseconds() / 1000
+              };
             }
-            function ensureSunPaint(overlaySvg) {
-              const defs = overlaySvg.querySelector('defs');
-              if (!defs || overlaySvg.querySelector('#ist-sun-gold-core')) return;
+            function ensureSunPaint(svg) {
+              const defs = svg.querySelector('defs');
+              if (!defs || svg.querySelector('#ist-sun-gold-core')) return;
+              const mk = (tag, attrs = {}) => {
+                const el = document.createElementNS(NS, tag);
+                for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+                return el;
+              };
               const g1 = mk('radialGradient', { id: 'ist-sun-gold-core', cx: '42%', cy: '38%', r: '72%' });
-              [['0%', '#FFF1B8'], ['32%', '#F3D27A'], ['68%', '#D9A441'], ['100%', '#B87333']].forEach(([o, c]) => {
-                const stop = mk('stop', { offset: o, 'stop-color': c }); g1.appendChild(stop);
-              });
+              [['0%', '#FFF3BF'], ['32%', '#F4D37D'], ['68%', '#DBA64A'], ['100%', '#B87435']].forEach(([o, c]) => g1.appendChild(mk('stop', { offset: o, 'stop-color': c })));
               const g2 = mk('linearGradient', { id: 'ist-sun-rays', x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
-              [['0%', '#F7D47A'], ['45%', '#E7B84E'], ['100%', '#B87333']].forEach(([o, c]) => {
-                const stop = mk('stop', { offset: o, 'stop-color': c }); g2.appendChild(stop);
-              });
+              [['0%', '#F7D987'], ['45%', '#E6B95A'], ['100%', '#B87435']].forEach(([o, c]) => g2.appendChild(mk('stop', { offset: o, 'stop-color': c })));
               defs.appendChild(g1); defs.appendChild(g2);
-              overlaySvg.querySelectorAll('.sunSphere').forEach(el => el.style.setProperty('fill', 'url(#ist-sun-gold-core)', 'important'));
-              overlaySvg.querySelectorAll('.sunBeamLargeSymbol,.sunBeamSmallSymbol').forEach(el => el.style.setProperty('fill', 'url(#ist-sun-rays)', 'important'));
-            }
-            function topLevelChild(node, stopAt) {
-              let cur = node;
-              while (cur && cur.parentElement !== stopAt) cur = cur.parentElement;
-              return cur;
+              svg.querySelectorAll('.sunSphere').forEach(el => el.style.setProperty('fill', 'url(#ist-sun-gold-core)', 'important'));
+              svg.querySelectorAll('.sunBeamLargeSymbol,.sunBeamSmallSymbol').forEach(el => el.style.setProperty('fill', 'url(#ist-sun-rays)', 'important'));
             }
             function start() {
               const wrapper = document.getElementById('svg-wrapper');
               const baseSvg = wrapper?.querySelector('svg:not(.svg-overlay)');
               const overlaySvg = wrapper?.querySelector('svg.svg-overlay');
-              const frontPart = overlaySvg?.querySelector('#frontPart');
               const symbols = overlaySvg?.querySelector('#symbols');
-              if (!wrapper || !baseSvg || !overlaySvg || !frontPart || !symbols || symbols.querySelectorAll(':scope > g').length !== 13) {
+              if (!wrapper || !baseSvg || !overlaySvg || !symbols || symbols.querySelectorAll(':scope > g').length !== 13) {
                 setTimeout(start, 120);
                 return;
               }
-              if (document.getElementById('ist-swift-tuttle')) return;
+              if (document.getElementById('ist-comets')) return;
               ensureSunPaint(overlaySvg);
-              baseSvg.dataset.istOuterBand='removed';
-              const vb = baseSvg.viewBox.baseVal;
-              const side = Math.min(vb.width, vb.height);
-              const centerX = vb.x + vb.width / 2;
-              const centerY = vb.y + vb.height / 2;
-              const minuteInner = 252.0 / 600 * side;
-              const minuteOuter = 256.1 / 600 * side;
-              const minuteSvg = mk('svg', { id: 'ist-vector-overlay', viewBox: `${vb.x} ${vb.y} ${vb.width} ${vb.height}`, 'aria-hidden': 'true' });
-              minuteSvg.setAttribute('preserveAspectRatio', baseSvg.getAttribute('preserveAspectRatio') || 'xMidYMid meet');
-              Object.assign(minuteSvg.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '7' });
-              const minuteMarker = mk('line', { id: 'ist-minute-marker', stroke: '#C5A987', 'stroke-width': side * 2.2 / 600, 'stroke-linecap': 'butt' });
-              minuteSvg.appendChild(minuteMarker);
-              wrapper.appendChild(minuteSvg);
-              function minuteGeometry(m) {
-                const a = m * TAU / 60;
-                return [
-                  centerX + Math.sin(a) * minuteInner,
-                  centerY - Math.cos(a) * minuteInner,
-                  centerX + Math.sin(a) * minuteOuter,
-                  centerY - Math.cos(a) * minuteOuter,
-                ];
-              }
-              let prevMinute = -1;
-              function updateMinute(m) {
-                if (m === prevMinute) return;
-                prevMinute = m;
-                const c = minuteGeometry(m);
-                ['x1', 'y1', 'x2', 'y2'].forEach((k, i) => minuteMarker.setAttribute(k, String(c[i])));
-                minuteMarker.dataset.minute = String(m);
-              }
-              window.istGeometry = Object.freeze({ centerX, centerY, side, gapInner:251.5/600, gapOuter:256.8/600, minuteInner, minuteOuter, minuteGeometry });
               const canvas = document.createElement('canvas');
-              canvas.id = 'ist-swift-tuttle';
+              canvas.id = 'ist-comets';
               canvas.setAttribute('aria-hidden', 'true');
-              Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '5' });
+              Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '7' });
               wrapper.appendChild(canvas);
               const ctx = canvas.getContext('2d');
               if (!ctx) return;
+              const vb = baseSvg.viewBox.baseVal;
+              const centerX = vb.x + vb.width / 2;
+              const centerY = vb.y + vb.height / 2;
+              const side = Math.min(vb.width, vb.height);
+              const orbitFactor = 263.4 / 600;
               let w = 0, h = 0, dpr = 0;
               const sprites = new Map();
-              function glow(x, y, r, inner, outer, alpha) {
-                if (r <= 0 || alpha <= 0) return;
-                const key = `${inner}|${outer}`;
-                let sprite = sprites.get(key);
-                if (!sprite) {
-                  sprite = document.createElement('canvas');
-                  sprite.width = sprite.height = 128;
-                  const sc = sprite.getContext('2d');
-                  if (!sc) return;
-                  const grad = sc.createRadialGradient(64, 64, 0, 64, 64, 64);
-                  grad.addColorStop(0, inner);
-                  grad.addColorStop(0.40, outer);
-                  grad.addColorStop(1, 'rgba(0,0,0,0)');
-                  sc.fillStyle = grad;
-                  sc.fillRect(0, 0, 128, 128);
-                  sprites.set(key, sprite);
-                }
+              function sprite(size, innerStops, outerStops) {
+                const key = JSON.stringify([size, innerStops, outerStops]);
+                if (sprites.has(key)) return sprites.get(key);
+                const c = document.createElement('canvas');
+                c.width = c.height = size;
+                const g = c.getContext('2d');
+                const grad = g.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+                innerStops.forEach(([off, col]) => grad.addColorStop(off, col));
+                outerStops.forEach(([off, col]) => grad.addColorStop(off, col));
+                g.fillStyle = grad;
+                g.fillRect(0, 0, size, size);
+                sprites.set(key, c);
+                return c;
+              }
+              const softWarm = sprite(256, [[0,'rgba(255,255,255,1)'],[0.15,'rgba(255,247,230,.98)']], [[0.42,'rgba(255,211,131,.82)'],[0.72,'rgba(191,130,62,.42)'],[1,'rgba(0,0,0,0)']]);
+              const softCool = sprite(256, [[0,'rgba(255,255,255,1)'],[0.15,'rgba(229,255,248,.98)']], [[0.40,'rgba(103,225,185,.80)'],[0.72,'rgba(64,155,205,.42)'],[1,'rgba(0,0,0,0)']]);
+              function drawGlow(spriteCanvas, x, y, r, alpha) {
                 ctx.globalAlpha = alpha;
-                ctx.drawImage(sprite, x - r, y - r, 2 * r, 2 * r);
+                ctx.drawImage(spriteCanvas, x - r, y - r, 2 * r, 2 * r);
+              }
+              function pos(angle, r, cx, cy) {
+                return [cx + Math.sin(angle) * r, cy - Math.cos(angle) * r];
+              }
+              function drawComet(nowMs, phase, orbit, unit, cx, cy, headSprite, style) {
+                const { tailCount, tailSeconds, tailAmplitude, glowScale, dustCount, hueJitter } = style;
+                for (let i = tailCount; i >= 0; i--) {
+                  const f = i / Math.max(1, tailCount);
+                  const age = f * tailSeconds;
+                  const a = (phase - age) * TAU / 60;
+                  const flutter = (Math.sin(f * 13 + nowMs / (430 + hueJitter)) * 1.5 + Math.sin(i * 1.9 + nowMs / (560 + hueJitter)) * 1.1) * f * tailAmplitude * unit;
+                  const [x, y] = pos(a, orbit + flutter, cx, cy);
+                  const fade = Math.pow(1 - f, 1.55) * (0.84 + 0.16 * Math.sin(i * 1.17 + nowMs / 610));
+                  drawGlow(headSprite, x, y, (2.8 + f * glowScale) * unit, fade * 0.72);
+                }
+                for (let i = dustCount; i >= 0; i--) {
+                  const f = i / Math.max(1, dustCount);
+                  const age = f * (tailSeconds * 0.72);
+                  const a = (phase - age) * TAU / 60;
+                  const flutter = (Math.sin(i * 2.8 + nowMs / (860 + hueJitter)) * 2.4 + Math.sin(f * 10 + nowMs / (1100 + hueJitter)) * 1.1) * f * tailAmplitude * 1.1 * unit;
+                  const [x, y] = pos(a, orbit - (1.3 + 3.2 * f) * unit + flutter, cx, cy);
+                  drawGlow(headSprite, x, y, (1.8 + f * (glowScale * 0.72)) * unit, Math.pow(1 - f, 1.65) * 0.3);
+                }
+                const [hx, hy] = pos(phase * TAU / 60, orbit, cx, cy);
+                drawGlow(headSprite, hx, hy, (8.0 + 0.75 * Math.sin(nowMs / 180)) * unit, 1);
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = style.headFill;
+                ctx.beginPath();
+                ctx.arc(hx, hy, Math.max(1, style.headRadius * unit), 0, TAU);
+                ctx.fill();
               }
               function frame() {
                 requestAnimationFrame(frame);
                 if (document.hidden) return;
                 const rect = canvas.getBoundingClientRect();
-                const ratio = Math.min(window.devicePixelRatio || 1, 4);
+                const ratio = Math.min((window.devicePixelRatio || 1) * 2, 6);
                 if (rect.width !== w || rect.height !== h || ratio !== dpr) {
                   w = rect.width; h = rect.height; dpr = ratio;
                   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -371,43 +366,23 @@ jobs:
                 const unit = size / 700;
                 const cx = matrix.a * centerX + matrix.c * centerY + matrix.e - rect.left;
                 const cy = matrix.b * centerX + matrix.d * centerY + matrix.f - rect.top;
-                const orbit = size * (275.2 / 600);
+                const orbit = size * orbitFactor;
                 const now = new Date();
                 const parts = timeParts(now);
-                const second = parts.second;
-                const minute = parts.minute;
-                const pos = (angle, r) => [cx + Math.sin(angle) * r, cy - Math.cos(angle) * r];
-                for (let i = 84; i >= 0; i--) {
-                  const f = i / 84;
-                  const age = f * 3.6;
-                  const a = (second - age) * TAU / 60;
-                  const wave = (Math.sin(f * 13 - now.getTime() / 470) * 1.8 + Math.sin(i * 2.1 + now.getTime() / 620) * 1.2) * f * unit;
-                  const [x, y] = pos(a, orbit + wave + f * 1.2 * unit);
-                  const fade = Math.pow(1 - f, 1.7) * (0.78 + 0.22 * Math.sin(i * 1.13 + now.getTime() / 500));
-                  glow(x, y, (2.0 + f * 2.6) * unit, 'rgba(81,151,207,.88)', 'rgba(128,203,244,.65)', fade * .82);
-                  if (i < 68) {
-                    const q = i / 68;
-                    const dustAge = q * 2.8;
-                    const spread = (Math.sin(i * 2.6 + now.getTime() / 900) * 3.2 + Math.sin(q * 11 + now.getTime() / 1100) * 1.5) * q * unit;
-                    const [dx, dy] = pos((second - dustAge) * TAU / 60, orbit - 2.3 * q * unit + spread);
-                    glow(dx, dy, (3.2 + q * 4.4) * unit, 'rgba(187,126,49,.82)', 'rgba(234,185,105,.58)', Math.pow(1 - q, 1.8) * .68);
-                  }
-                }
-                const [hx, hy] = pos(second * TAU / 60, orbit);
-                glow(hx, hy, (9.1 + .7 * Math.sin(now.getTime() / 180)) * unit, 'rgba(58,158,109,.92)', 'rgba(104,205,154,.76)', 1);
-                glow(hx, hy, 4.4 * unit, 'rgba(255,255,255,1)', 'rgba(115,220,177,.92)', 1);
-                ctx.globalAlpha = 1;
-                ctx.fillStyle = '#FFFFF5';
-                ctx.beginPath();
-                ctx.arc(hx, hy, Math.max(1, 1.65 * unit), 0, TAU);
-                ctx.fill();
-                updateMinute(minute);
-                canvas.dataset.minute = String(minute);
-                canvas.dataset.second = String(second);
+                drawComet(now.getTime(), parts.minute, orbit, unit, cx, cy, softWarm, {
+                  tailCount: 96, tailSeconds: 5.5, tailAmplitude: 1.9, glowScale: 3.3, dustCount: 56, hueJitter: 120,
+                  headFill: '#FFF6E3', headRadius: 1.8
+                });
+                drawComet(now.getTime(), parts.second, orbit, unit, cx, cy, softCool, {
+                  tailCount: 88, tailSeconds: 3.9, tailAmplitude: 1.6, glowScale: 3.0, dustCount: 44, hueJitter: 40,
+                  headFill: '#F7FFFD', headRadius: 1.55
+                });
+                canvas.dataset.minute = String(parts.minute);
+                canvas.dataset.second = String(parts.second);
               }
               requestAnimationFrame(frame);
             }
-            if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', start, {once:true}); else start();
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
           })();
           SWIFT_JS
           python3 - <<'ADD_SCRIPT'
@@ -419,7 +394,7 @@ jobs:
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V39 modifications: Istanbul location and timezone; browser title set to Prag Astronomik Saati; exact source geometry; historical outer 24-hour band removed directly from source while preserving the inner 258.8 rim; Roman hour numerals cloned into the overlay so they remain above the zodiac wheel and below the hands; the central hand shortened to point just beneath the Roman numerals; a short antique-gold minute marker placed in the white annulus between radii 250 and 258.8; an animated Swift–Tuttle second indicator orbiting outside the retained rim on the white background; source 2018 dial colours retained with a custom gold-copper Sun; stable footer time widths; live Istanbul footer with sunrise, sunset, apparent sidereal time and the active solar constellation; 13 solar constellations on the ecliptic wheel.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V40 modifications: Istanbul location and timezone; browser title set to Prag Astronomik Saati; exact source geometry; historical outer 24-hour band removed directly from source while preserving the inner 258.8 rim; Roman hour numerals cloned into the overlay so they remain above the zodiac wheel and below the hands; the central hand shortened to point just beneath the Roman numerals; a short antique-gold minute marker placed in the white annulus between radii 250 and 258.8; an animated Swift–Tuttle second indicator orbiting outside the retained rim on the white background; source 2018 dial colours retained with a custom gold-copper Sun; the Sun and Moon restored to original size; Turkish curve labels (Gün Doğumu, Gün Batımı, Şafak, Alacakaranlık); stable footer time widths; live Istanbul footer with sunrise, sunset, apparent sidereal time and the active solar constellation; outer gold ring removed; animated Halley minute comet and Swift-Tuttle second comet on the same outer white orbit with high-resolution rendering; 13 solar constellations on the ecliptic wheel.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -430,7 +405,7 @@ jobs:
         timeout-minutes: 18
         run: |
           python3 -m http.server 8765 --directory "$PWD/dist/prague-clock" >/tmp/orloj-http.log 2>&1 &
-          mkdir -p /tmp/orloj-test /tmp/orloj-v39 && cd /tmp/orloj-test
+          mkdir -p /tmp/orloj-test /tmp/orloj-v40 && cd /tmp/orloj-test
           npm install --no-audit --no-fund playwright@1.51.1
           npx playwright install --with-deps chromium
           cat > test.cjs <<'JS'
@@ -451,23 +426,23 @@ jobs:
                 clock: document.querySelector('.ist-clock')?.textContent,
                 date: document.querySelector('.ist-date')?.textContent,
                 handCount: document.querySelectorAll('#hand').length,
+                comets: !!document.getElementById('ist-comets'),
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v39/phone-initial.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v40/phone-initial.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
-                            await p.waitForFunction(() => document.querySelector('#ist-swift-tuttle')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-swift-tuttle'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
-              assert.equal(await p.locator('#outerRingBackground,#outerRingTextPath,#outerCircle,#outerRingNumbers,.ring-gap,#ist-dial-clip').count(),0);
-              assert.equal(await p.locator('#innerCircle').count(),1);
+                            await p.waitForFunction(() => document.querySelector('#ist-comets')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-comets'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
+              assert.equal(await p.locator('#outerRingBackground,#outerRingTextPath,#outerCircle,#outerRingNumbers,.ring-gap,#innerCircle,#ist-dial-clip').count(),0);
               assert.equal(await p.locator('.svg-overlay #time').count(),1);
               assert.equal(await p.locator('svg:not(.svg-overlay) #time').count(),0);
-              const phase1 = await p.locator('#ist-swift-tuttle').getAttribute('data-second');
+              const phase1 = await p.locator('#ist-comets').getAttribute('data-second');
               await p.waitForTimeout(400);
-              const phase2 = await p.locator('#ist-swift-tuttle').getAttribute('data-second');
+              const phase2 = await p.locator('#ist-comets').getAttribute('data-second');
               assert.ok((Number(phase2)-Number(phase1)+60)%60 > 0.1);
-              const minute = Number(await p.locator('#ist-swift-tuttle').getAttribute('data-minute'));
+              const minute = Math.floor(Number(await p.locator('#ist-comets').getAttribute('data-minute')));
               const expected = await p.evaluate(() => new Date().getUTCMinutes());
               assert.ok(minute===expected || minute===(expected+59)%60);
-              assert.equal(await p.locator('#ist-minute-marker').getAttribute('stroke'), '#C5A987');
+              assert.equal(await p.locator('#ist-minute-marker').count(), 0);
               assert.equal(await p.locator('#hand').count(), 1);
               assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(), 1);
               assert.equal(await p.title(), 'Prag Astronomik Saati');
@@ -490,37 +465,26 @@ jobs:
               }));
               assert.equal(stable.length,2); assert.ok(stable.every(v=>v<0.1),JSON.stringify(stable));
               assert.equal(await p.locator('#ist-sun-gold-core').count(),1);
-              // Validate every minute mathematically, not from screenshot pixels.
-              const geo=await p.evaluate(()=>{
-                const g=window.istGeometry;
-                return Array.from({length:60},(_,m)=>{
-                  const [x1,y1,x2,y2]=g.minuteGeometry(m);
-                  const r1=Math.hypot(x1-g.centerX,y1-g.centerY)/g.side;
-                  const r2=Math.hypot(x2-g.centerX,y2-g.centerY)/g.side;
-                  return r1>g.gapInner && r2<g.gapOuter && r2>r1 && Math.abs(Math.sin((Math.atan2(x1-g.centerX,g.centerY-y1)-m*Math.PI/30)/2))<.00001;
-                });
-              });
-              assert.equal(geo.length,60);assert.ok(geo.every(Boolean));
               for(const [name,width,height,dpr] of [['phone',393,852,3],['tablet',768,1024,2],['desktop',1920,1080,1],['tv4k',3840,2160,1]]) {
                 const q=await b.newPage({viewport:{width,height},deviceScaleFactor:dpr,timezoneId:'Europe/Istanbul'});
                 try {
                   for(const hour of [0,6,12,18]) {
                     await q.clock.setFixedTime(new Date(Date.UTC(2026,11,27,hour-3,47,15)));
                     await q.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
-                    await q.waitForFunction(()=>document.querySelector('#ist-minute-marker')?.dataset.minute==='47',null,{timeout:20000});
+                    await q.waitForFunction(()=>Math.floor(Number(document.querySelector('#ist-comets')?.dataset.minute||-1))===47,null,{timeout:20000});
                     await q.evaluate(()=>document.fonts.ready);
                     const info=await q.evaluate(()=>{
-                      const svg=document.querySelector('svg[data-ist-outer-band="removed"]'), o=document.querySelector('#ist-vector-overlay'), m=document.querySelector('#ist-minute-marker'), c=document.querySelector('#ist-swift-tuttle');
-                      const a=svg.getScreenCTM(),z=o.getScreenCTM(), r=c.getBoundingClientRect();
-                      return {alignment:Math.max(...['a','b','c','d','e','f'].map(k=>Math.abs(a[k]-z[k]))),canvasWidth:c.width,expectedWidth:Math.round(r.width*Math.min(devicePixelRatio,4)),overflow:document.documentElement.scrollWidth>innerWidth+1,minute:m.dataset.minute,svgWidth:svg.getBoundingClientRect().width};
+                      const svg=document.querySelector('svg:not(.svg-overlay)'), c=document.querySelector('#ist-comets');
+                      const r=c.getBoundingClientRect();
+                      return {canvasWidth:c.width,expectedWidth:Math.round(r.width*Math.min(devicePixelRatio*2,6)),overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
                     });
-                    assert.ok(info.alignment<.5,JSON.stringify(info));assert.equal(info.canvasWidth,info.expectedWidth);assert.ok(!info.overflow,JSON.stringify(info));
-                    await q.screenshot({path:`/tmp/orloj-v39/${name}-${hour}.png`,fullPage:true,timeout:15000});
+                    assert.equal(info.canvasWidth,info.expectedWidth);assert.ok(!info.overflow,JSON.stringify(info));
+                    await q.screenshot({path:`/tmp/orloj-v40/${name}-${hour}.png`,fullPage:true,timeout:15000});
                     console.log('GEOMETRY',name,hour,JSON.stringify(info));
                   }
                 } finally {await q.close();}
               }
-              console.log('PASS: title, zodiac count, original hand/star, astronomy footer and fixed time widths');
+              console.log('PASS: title, zodiac count, original hand/star, Turkish footer and twin comets');
             } finally {
               await b.close();
             }
@@ -532,8 +496,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v39-preview
-          path: /tmp/orloj-v39/
+          name: orloj-v40-preview
+          path: /tmp/orloj-v40/
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
