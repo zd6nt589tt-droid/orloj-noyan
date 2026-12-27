@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V42
+name: Build and deploy Orloj Istanbul V44
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V42 modifications
+      - name: Apply Istanbul V44 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -52,6 +52,7 @@ jobs:
             istSolar = '';
             private dayKey = '';
             private solarEntry = 0;
+            private solarExit = 0;
             private solarCode = '';
             private istRiseSetObserver = new AE.Observer(41.0082,28.9784,0);
             signs: {code:string, name:string, glyph:string, angle:number, boundary:number}[] = [];
@@ -87,7 +88,7 @@ jobs:
               }).filter(p=>!!p);
               this.signYear=year;
             }
-            private displayDateFormat = new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric',weekday:'long'});
+            private displayDateFormat = new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric'});
             private displayClockFormat = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
             private updateDisplayTime(): void {
               const now=new Date();
@@ -115,8 +116,12 @@ jobs:
                 for(let i=0;i<60 && this.constellationAt(lo)===code;i++){hi=lo;lo-=day;}
                 while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(this.constellationAt(mid)===code)hi=mid;else lo=mid;}
                 this.solarEntry=hi;this.solarCode=code;
+                lo=ms; hi=ms+day;
+                for(let i=0;i<60 && this.constellationAt(hi)===code;i++){lo=hi;hi+=day;}
+                while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(this.constellationAt(mid)===code)lo=mid;else hi=mid;}
+                this.solarExit=hi;
               }
-              this.istSolar=(this.signNames[code]||code)+' · '+((ms-this.solarEntry)/86400000).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' GÜN';
+              this.istSolar='GÜNEŞ '+(this.signNames[code]||code).toLocaleUpperCase('tr-TR')+' BURCUNDA · '+((ms-this.solarEntry)/86400000).toFixed(2)+' / '+((this.solarExit-this.solarEntry)/86400000).toFixed(2)+' GÜN';
             }''')
               s = sub(s, '          this.setNow();\n          this.timeCheck = setTimeout(timeStep, 59999 - Date.now() % 60000);', '          this.updateDisplayTime();\n          this.setNow();')
               s = sub(s, '        timeStep();', '        timeStep();\n        this.timeCheck = setInterval(timeStep, 250);')
@@ -181,7 +186,7 @@ jobs:
                               <g *ngFor="let sign of signs" [attr.transform]="rotate(sign.angle) + ' translate(0,-136)'">
                                 <title>{{sign.name}}</title>
                                 <text *ngIf="sign.code !== 'Oph'" class="eclipticSymbol ist-sign" y="12">{{sign.glyph}}&#xFE0E;</text>
-                                <g *ngIf="sign.code === 'Oph'" class="ist-oph" transform="scale(0.64)"><path d="M-10 -13 V2 Q-10 14 0 14 Q10 14 10 2 V-13 M-14 -5 C-5 -16 5 6 14 -5 M-14 4 C-5 -7 5 14 14 4" fill="none" stroke="currentColor" stroke-width="3"/></g>
+                                <g *ngIf="sign.code === 'Oph'" class="ist-oph" transform="scale(0.77)"><path d="M-10 -13 V2 Q-10 14 0 14 Q10 14 10 2 V-13 M-14 -5 C-5 -16 5 6 14 -5 M-14 4 C-5 -7 5 14 14 4" fill="none" stroke="currentColor" stroke-width="3"/></g>
                               </g>
                             </g>
           ''' + s[b:]
@@ -190,15 +195,15 @@ jobs:
               s = s[:a] + '''                    <g mask="url('#maskSmall')" [innerHTML]="self.eclipticMinorTicks | safe"/><g *ngFor="let sign of signs" [attr.transform]="rotate(sign.boundary)"><path d="M0 -116.3 L0 -178.9" class="eclipticCircle"/></g>
           ''' + s[b:]
               s = sub(s, '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '''<div id="ist-footer">
-                <div class="ist-date">{{istDate}}</div>
-                <div class="ist-family">SILA · NOYAN · RAHMİ</div>
-                <div class="ist-zone">İSTANBUL · UTC+3 · <span class="ist-clock">{{istClock}}</span></div>
+                <div class="ist-date">{{istDate}} · İSTANBUL UTC+3 · <span class="ist-clock">{{istClock}}</span></div>
+                <div class="ist-details">
                 <div class="ist-data">GÜN DOĞUMU <span class="ist-short-time">{{istRise}}</span> · GÜN BATIMI <span class="ist-short-time">{{istSet}}</span></div>
                 <div class="ist-data">YILDIZ ZAMANI · <span class="ist-clock">{{istSidereal}}</span></div>
-                <div class="ist-data">GÜNEŞ · {{istSolar}}</div>
+                <div class="ist-data ist-solar">{{istSolar}}</div>
+                </div>
                 <div class="ist-credit">Jan Tošovský · Kerry Shetline · CC BY 3.0 · MIT · Astronomy Engine (MIT)</div>
               </div>''')
-              # Move the original Roman numerals and hand to the foreground, preserving bindings.
+              # Keep the Roman hour ring in the foreground, but restore the hands/mechanism under the zodiac as in the original source.
               ra = s.index('          <g id="time"')
               rb = s.index('          <g id="unequalHourBorders"', ra)
               roman = s[ra:rb]
@@ -206,20 +211,20 @@ jobs:
               ha = s.index('          <g [attr.filter]="filterHand">', s.index('id="frontPart"'))
               hb = s.index('          <g [attr.filter]="filterEcliptic"', ha)
               hand = s[ha:hb]
-              hand = hand.replace('M0 0L0 -250.0" class="leverRafieGolden"', 'M0 0L0 -180.0" class="leverRafieGolden"').replace('translate(0,-250.0)', 'translate(0,-180.0)')
-              s = s[:ha] + s[hb:]
-              s = sub(s, 'M2.0 -250.0V195.0', 'M2.0 -180.0V195.0')
-              s = sub(s, 'V-250.0"/>', 'V-180.0"/>')
-              end = s.index('        </g>\n      </g>\n    </svg>', s.index('id="frontPart"'))
+              hand = hand.replace('M0 0L0 -250.0" class="leverRafieGolden"', 'M0 0L0 -205.0" class="leverRafieGolden"').replace('translate(0,-250.0)', 'translate(0,-205.0)')
+              s = sub(s, 'M2.0 -250.0V195.0', 'M2.0 -205.0V195.0')
+              s = sub(s, 'V-250.0"/>', 'V-205.0"/>')
               hand = hand.replace('*ngIf="detailedMechanism" id="moon-hand"', 'id="moon-hand"')
               hand = re.sub(r'(<g id="moon-hand"[^>]*>).*?(</g>)', r'\1<line id="ist-moon-arm" x1="0" y1="0" x2="0" y2="-161" stroke="#326678" stroke-width="3.4"/>\2', hand, count=1, flags=re.S)
-              s = s[:end] + hand + roman + s[end:]
+              s = s[:ha] + hand + s[hb:]
+              end = s.index('        </g>\n      </g>\n    </svg>', s.index('id="frontPart"'))
+              s = s[:end] + roman + s[end:]
               return s
           edit('src/app/app.component.html', html)
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V42: maximized dial, Turkish labels, original sun/moon size, twin comet markers. */
+          /* Istanbul V44: maximized dial, Turkish labels, original sun/moon size, twin comet markers. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
           #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
@@ -257,6 +262,34 @@ jobs:
 
           p = Path('src/styles.scss')
           p.write_text("@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&display=swap');\n" + p.read_text(encoding='utf-8') + '\nhtml,body {background:#FFFFFF !important;}\n', encoding='utf-8')
+
+          p=Path('src/app/app.component.html')
+          t=p.read_text(encoding='utf-8')
+          t=re.sub(r'\s+\[attr.filter\]="(?:filterHand|filterEcliptic|filterRelief)"', '', t)
+          p.write_text(t,encoding='utf-8')
+          p=Path('src/index.html')
+          t=p.read_text(encoding='utf-8').replace('width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1','width=device-width, initial-scale=1')
+          p.write_text(t,encoding='utf-8')
+          p=Path('src/globe/globe.ts')
+          t=p.read_text(encoding='utf-8').replace('(this.rendererHost.getBoundingClientRect().width * 2) || DEFAULT_GLOBE_PIXEL_SIZE','Math.min(2048, Math.max(500, Math.round(this.rendererHost.getBoundingClientRect().width * Math.max(2, window.devicePixelRatio || 1) * (window.visualViewport?.scale || 1))))')
+          p.write_text(t,encoding='utf-8')
+          p=Path('src/app/app.component.scss')
+          p.write_text(p.read_text(encoding='utf-8') + '''
+          .wrapper, .wrapper.narrow, .wrapper.collapsed { gap:0; justify-content:center; height:auto; min-height:100vh; min-height:100dvh; overflow:visible; }
+          #svg-wrapper { width:var(--ist-dial-size, min(100vw, 75vh)); height:var(--ist-dial-size, min(100vw, 75vh)); margin:0; transition:none; }
+          #svg-wrapper > svg { transition:none; }
+          #ist-footer { box-sizing:border-box; width:max-content; max-width:98vw; font:400 clamp(9px,1.15vw,15px)/1.25 Cinzel,Georgia,serif; padding:0 4px 4px; }
+          #ist-footer .ist-date, #ist-footer .ist-data { font:inherit; text-transform:uppercase; letter-spacing:0; margin:0; }
+          .ist-date { white-space:nowrap; }
+          .ist-details { display:flex; flex-wrap:wrap; justify-content:center; column-gap:1.15em; row-gap:0; }
+          .ist-data { white-space:nowrap; }
+          #ist-footer .ist-clock { font-size:inherit; }
+          #ist-footer .ist-credit { font-size:0.66em; line-height:1.2; }
+          .ist-event-label { font-family:Cinzel,Georgia,serif; font-weight:600; letter-spacing:0.15px; }
+          @media(max-width:420px) { #ist-footer { font-size:clamp(8px,2.55vw,11px); } }
+          ''',encoding='utf-8')
+          p=Path('src/styles.scss')
+          p.write_text(p.read_text(encoding='utf-8')+'\nhtml {overflow:auto !important;} body {height:auto;min-height:100vh;}\n',encoding='utf-8')
           PYTHON_PATCH
 
       - uses: actions/setup-node@v4
@@ -306,144 +339,54 @@ jobs:
               svg.querySelectorAll('.sunSphere').forEach(el => el.style.setProperty('fill', 'url(#ist-sun-gold-core)', 'important'));
               svg.querySelectorAll('.sunBeamLargeSymbol,.sunBeamSmallSymbol').forEach(el => el.style.setProperty('fill', 'url(#ist-sun-rays)', 'important'));
             }
-            function start() {
-              const wrapper = document.getElementById('svg-wrapper');
-              const baseSvg = wrapper?.querySelector('svg:not(.svg-overlay)');
-              const overlaySvg = wrapper?.querySelector('svg.svg-overlay');
-              const symbols = overlaySvg?.querySelector('#symbols');
-              if (!wrapper || !baseSvg || !overlaySvg || !symbols || symbols.querySelectorAll(':scope > g').length !== 13) {
-                setTimeout(start, 120);
-                return;
+          function start() {
+            const wrapper=document.getElementById('svg-wrapper'), base=wrapper?.querySelector('svg:not(.svg-overlay)'), overlay=wrapper?.querySelector('svg.svg-overlay'), footer=document.getElementById('ist-footer');
+            if(!base || !overlay || !footer || overlay.querySelectorAll('#symbols > g').length!==13){setTimeout(start,120);return;}
+            if(document.getElementById('ist-comets'))return;
+            ensureSunPaint(overlay);
+            const mk=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
+            const svg=mk('svg',{id:'ist-comets',viewBox:'-300 -300 600 600','aria-hidden':'true'},wrapper);
+            Object.assign(svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'7',overflow:'visible'});
+            const defs=mk('defs',{},svg);
+            function gradient(tag,id,attrs,stops){const g=mk(tag,{id,...attrs},defs);for(const [o,c,a] of stops)mk('stop',{offset:o,'stop-color':c,'stop-opacity':a},g);return g;}
+            gradient('linearGradient','ist-tail',{gradientUnits:'userSpaceOnUse',x1:0,y1:0,x2:-110,y2:0},[[0,'#398D98',.95],[.18,'#65C2B8',.8],[.5,'#67B7CD',.42],[1,'#75A9D1',0]]);
+            gradient('radialGradient','ist-coma',{},[[0,'#FFFFFF',1],[.18,'#E7FFF7',1],[.36,'#92DCCC',.95],[.63,'#389E9B',.55],[1,'#4BABC0',0]]);
+            const radius=274, comet=mk('g',{id:'ist-swift'},svg), local=mk('g',{transform:`translate(0 ${-radius})`},comet);
+            // Smooth curved dust fan and fine ion filaments; no raster or oscillation.
+            mk('path',{d:'M5 -2 Q-20 -8 -45 -5 Q-79 0 -118 24 Q-77 9 -42 12 Q-14 11 5 3 Z',fill:'url(#ist-tail)',opacity:.58},local);
+            for(let i=0;i<30;i++){const f=(i-14.5)/14.5,L=68+44*Math.sin((i+1)*2.399)**2; const bend=L*L/(2*radius);mk('path',{d:`M${2+Math.abs(f)} ${f*2} Q${-L*.43} ${bend*.12+f*4} ${-L} ${bend+f*8}`,stroke:'url(#ist-tail)','stroke-width':.25+.65*(1-Math.abs(f)),fill:'none',opacity:.25+.5*(1-Math.abs(f)),'stroke-linecap':'round'},local);}
+            mk('ellipse',{cx:0,cy:0,rx:14,ry:11,fill:'url(#ist-coma)'},local);
+            mk('circle',{r:2.7,fill:'#F8FFFC',stroke:'#408F91','stroke-width':.6},local);
+            const names=mk('g',{id:'ist-minute-names',fill:'#665130','font-family':'Cinzel, Georgia, serif','font-weight':600,'font-size':13,'text-anchor':'middle','dominant-baseline':'central'},svg);
+            const chars=Array.from('SILA · NOYAN · RAHMİ'), anchor=chars.indexOf('O');
+            const letters=chars.map((c,i)=>{const e=mk('text',{'xml:space':'preserve',id:i===anchor?'ist-minute-o':`ist-name-${i}`},names);e.textContent=c;return e;});
+            let offsets=[];
+            function measureNames(){const widths=letters.map((e,i)=>chars[i]===' '?4:Math.max(3,e.getComputedTextLength())+1);let x=0;const centers=widths.map(w=>{const c=x+w/2;x+=w;return c;});offsets=centers.map(c=>c-centers[anchor]);}
+            function layout(){const h=window.innerHeight,w=document.documentElement.clientWidth;wrapper.style.setProperty('--ist-dial-size',Math.max(80,Math.floor(Math.min(w,h-footer.getBoundingClientRect().height-4)))+'px');}
+            const ro=new ResizeObserver(layout);ro.observe(footer);window.addEventListener('resize',layout);layout();
+            function moonArm(){const arm=overlay.querySelector('#ist-moon-arm'),moon=overlay.querySelector('#moonSunlit');if(!arm||!moon)return;const a=arm.getScreenCTM(),m=moon.getScreenCTM();if(!a||!m)return;const p=new DOMPoint(0,0).matrixTransform(m).matrixTransform(a.inverse());const r=Math.hypot(p.x,p.y);if(r<1)return;const localRadius=12*Math.hypot(m.a,m.b)/Math.hypot(a.a,a.b);const k=Math.max(0,(r-localRadius+.4)/r);arm.setAttribute('x2',p.x*k);arm.setAttribute('y2',p.y*k);arm.dataset.centerError=String(Math.abs(p.x*(p.y*k)-p.y*(p.x*k)));}
+            function fitLabels(){
+              const numbers=Array.from(base.querySelectorAll('#unequalHourLabels text'));
+              const labels=Array.from(base.querySelectorAll('.ist-event-label'));
+              const occupied=numbers.map(n=>n.getBoundingClientRect());
+              const hit=(a,b,pad=.5)=>a.left<b.right+pad&&a.right>b.left-pad&&a.top<b.bottom+pad&&a.bottom>b.top-pad;
+              const center=new DOMPoint(300,300).matrixTransform(base.getScreenCTM()), scale=Math.hypot(base.getScreenCTM().a,base.getScreenCTM().b);
+              function boxes(label){const result=[];const m=label.getScreenCTM();for(let i=0;i<label.getNumberOfChars();i++){const b=label.getExtentOfChar(i);if(!b.width||!b.height)continue;const ps=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m));result.push({left:Math.min(...ps.map(p=>p.x)),right:Math.max(...ps.map(p=>p.x)),top:Math.min(...ps.map(p=>p.y)),bottom:Math.max(...ps.map(p=>p.y))});}return result;}
+              for(const label of labels){const tp=label.parentElement,path=base.querySelector(tp.getAttribute('href'));if(!path||!path.getTotalLength())continue;const len=path.getTotalLength(),raw=tp.dataset.originalOffset||tp.getAttribute('startOffset')||'50%';tp.dataset.originalOffset=raw;const preferred=raw.includes('%')?parseFloat(raw):100*parseFloat(raw)/len;let best=null;
+                for(const size of [12,11,10,9,8,7,6]){label.style.setProperty('font-size',size+'px','important');const half=label.getComputedTextLength()/len*50;for(const offset of Array.from({length:99},(_,i)=>i+1).sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred))){if(offset<half+1||offset>99-half)continue;tp.setAttribute('startOffset',offset+'%');const bs=boxes(label);if(!bs.length)continue;const outside=bs.some(b=>[[b.left,b.top],[b.right,b.top],[b.left,b.bottom],[b.right,b.bottom]].some(([x,y])=>Math.hypot(x-center.x,y-center.y)>222*scale));const overlap=bs.some(b=>occupied.some(o=>hit(b,o)));if(!outside&&!overlap){best={size,offset,bs};break;}}if(best)break;}
+                if(best){occupied.push(...best.bs);label.dataset.collisionFree='true';}else{label.dataset.collisionFree='false';label.style.fontSize='7px';tp.setAttribute('startOffset',Math.max(10,Math.min(90,preferred))+'%');}
               }
-              if (document.getElementById('ist-comets')) return;
-              ensureSunPaint(overlaySvg);
-              const canvas = document.createElement('canvas');
-              canvas.id = 'ist-comets';
-              canvas.setAttribute('aria-hidden', 'true');
-              Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '7' });
-              wrapper.appendChild(canvas);
-              const ctx = canvas.getContext('2d');
-              if (!ctx) return;
-              const vb = baseSvg.viewBox.baseVal;
-              const centerX = vb.x + vb.width / 2;
-              const centerY = vb.y + vb.height / 2;
-              const side = Math.min(vb.width, vb.height);
-              const orbitFactor = 274 / 600;
-              let w = 0, h = 0, dpr = 0;
-              const sprites = new Map();
-              function sprite(size, innerStops, outerStops) {
-                const key = JSON.stringify([size, innerStops, outerStops]);
-                if (sprites.has(key)) return sprites.get(key);
-                const c = document.createElement('canvas');
-                c.width = c.height = size;
-                const g = c.getContext('2d');
-                const grad = g.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
-                innerStops.forEach(([off, col]) => grad.addColorStop(off, col));
-                outerStops.forEach(([off, col]) => grad.addColorStop(off, col));
-                g.fillStyle = grad;
-                g.fillRect(0, 0, size, size);
-                sprites.set(key, c);
-                return c;
-              }
-              const softWarm = sprite(256, [[0,'rgba(255,255,255,1)'],[0.15,'rgba(255,247,230,.98)']], [[0.42,'rgba(255,211,131,.82)'],[0.72,'rgba(191,130,62,.42)'],[1,'rgba(0,0,0,0)']]);
-              const softCool = sprite(256, [[0,'rgba(255,255,255,1)'],[0.15,'rgba(229,255,248,.98)']], [[0.40,'rgba(103,225,185,.80)'],[0.72,'rgba(64,155,205,.42)'],[1,'rgba(0,0,0,0)']]);
-              function drawGlow(spriteCanvas, x, y, r, alpha) {
-                ctx.globalAlpha = alpha;
-                ctx.drawImage(spriteCanvas, x - r, y - r, 2 * r, 2 * r);
-              }
-              function pos(angle, r, cx, cy) {
-                return [cx + Math.sin(angle) * r, cy - Math.cos(angle) * r];
-              }
-              function drawComet(nowMs, phase, orbit, unit, cx, cy, headSprite, style) {
-                const length = style.tailSeconds * 2;
-                for (let i=180; i>=0; i--) {
-                  const f=i/180, angle=(phase-f*length)*TAU/60;
-                  const [x,y]=pos(angle,orbit+f*f*3*unit,cx,cy);
-                  drawGlow(headSprite,x,y,(3.4+f*5.0)*unit,Math.pow(1-f,1.65)*0.42);
-                  const [dx,dy]=pos(angle,orbit-f*f*5*unit,cx,cy);
-                  drawGlow(headSprite,dx,dy,(3.0+f*7)*unit,Math.pow(1-f,2)*0.20);
-                }
-                const [hx,hy]=pos(phase*TAU/60,orbit,cx,cy);
-                drawGlow(headSprite,hx,hy,16*unit,1);
-                ctx.globalAlpha=1;
-                ctx.fillStyle=style.headFill;
-                ctx.beginPath(); ctx.arc(hx,hy,Math.max(1,style.headRadius*2*unit),0,TAU); ctx.fill();
-              }
-              function updateMoonArm() {
-                const arm=overlaySvg.querySelector('#ist-moon-arm');
-                const moon=overlaySvg.querySelector('#moonSunlit');
-                if(!arm || !moon) return;
-                const a=arm.getScreenCTM(), m=moon.getScreenCTM();
-                if(!a || !m) return;
-                const point=new DOMPoint(0,0).matrixTransform(m).matrixTransform(a.inverse());
-                arm.setAttribute('x2',String(point.x)); arm.setAttribute('y2',String(point.y));
-              }
-              function fitLabels() {
-                const numbers=Array.from(baseSvg.querySelectorAll('#unequalHourLabels text'));
-                const labels=Array.from(baseSvg.querySelectorAll('.ist-event-label'));
-                const occupied=numbers.map(n=>n.getBoundingClientRect());
-                const hit=(a,b)=>a.left<b.right+2 && a.right>b.left-2 && a.top<b.bottom+2 && a.bottom>b.top-2;
-                for(const label of labels) {
-                  const tp=label.parentElement, path=baseSvg.querySelector(tp.getAttribute('href'));
-                  if(!path || !path.getTotalLength()) continue;
-                  const raw=tp.dataset.originalOffset || tp.getAttribute('startOffset') || '50%'; tp.dataset.originalOffset=raw;
-                  const len=path.getTotalLength(), center=raw.includes('%')?parseFloat(raw):100*parseFloat(raw)/len;
-                  const original=Number(label.dataset.originalSize)||(parseFloat(getComputedStyle(label).fontSize)||15); label.dataset.originalSize=String(original);
-                  let found=false;
-                  for(const factor of [1,.9,.8,.7,.6]) {
-                    label.style.fontSize=(original*factor)+'px';
-                    for(const shift of [0,-4,4,-8,8,-12,12,-16,16,-20,20,-25,25]) {
-                      const offset=center+shift;
-                      const half=label.getComputedTextLength()/len*50;
-                      if(offset<half+1 || offset>99-half) continue;
-                      tp.setAttribute('startOffset',offset+'%');
-                      const rect=label.getBoundingClientRect();
-                      if(rect.width>0 && !occupied.some(b=>hit(rect,b))) {occupied.push(rect);found=true;break;}
-                    }
-                    if(found) break;
-                  }
-                  label.dataset.collisionFree=String(found);
-                }
-              }
-              document.fonts.ready.then(fitLabels);
-              window.addEventListener('resize',()=>{clearTimeout(window.istLabelTimer);window.istLabelTimer=setTimeout(fitLabels,200);});
-              function frame() {
-                requestAnimationFrame(frame);
-                if (document.hidden) return;
-                const rect = canvas.getBoundingClientRect();
-                const ratio = Math.min((window.devicePixelRatio || 1) * 2, 6);
-                if (rect.width !== w || rect.height !== h || ratio !== dpr) {
-                  w = rect.width; h = rect.height; dpr = ratio;
-                  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-                }
-                if (!w || !h) return;
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                ctx.clearRect(0, 0, w, h);
-                const matrix = baseSvg.getScreenCTM();
-                if (!matrix) return;
-                const scale = Math.hypot(matrix.a, matrix.b);
-                const size = side * scale;
-                const unit = size / 700;
-                const cx = matrix.a * centerX + matrix.c * centerY + matrix.e - rect.left;
-                const cy = matrix.b * centerX + matrix.d * centerY + matrix.f - rect.top;
-                const orbit = size * orbitFactor;
-                const now = new Date();
-                const parts = timeParts(now);
-                updateMoonArm();
-                drawComet(now.getTime(), parts.minute, orbit, unit, cx, cy, softWarm, {
-                  tailCount: 96, tailSeconds: 5.5, tailAmplitude: 1.9, glowScale: 3.3, dustCount: 56, hueJitter: 120,
-                  headFill: '#FFF6E3', headRadius: 1.8
-                });
-                drawComet(now.getTime(), parts.second, orbit, unit, cx, cy, softCool, {
-                  tailCount: 88, tailSeconds: 3.9, tailAmplitude: 1.6, glowScale: 3.0, dustCount: 44, hueJitter: 40,
-                  headFill: '#F7FFFD', headRadius: 1.55
-                });
-                canvas.dataset.minute = String(parts.minute);
-                canvas.dataset.second = String(parts.second);
-              }
-              requestAnimationFrame(frame);
             }
-            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
+            document.fonts.ready.then(()=>{measureNames();layout();fitLabels();});
+            window.addEventListener('resize',()=>{clearTimeout(window.istLabelTimer);window.istLabelTimer=setTimeout(fitLabels,250);});
+            measureNames();
+            function frame(){requestAnimationFrame(frame);if(document.hidden)return;const p=timeParts(new Date()), a=p.minute*TAU/60;comet.setAttribute('transform',`rotate(${p.second*6})`);const direction=Math.cos(a)>=0?1:-1;
+              letters.forEach((e,i)=>{const t=a+direction*offsets[i]/radius;let rot=t*180/Math.PI+(direction<0?180:0);e.setAttribute('transform',`translate(${radius*Math.sin(t)} ${-radius*Math.cos(t)}) rotate(${rot})`);});
+              moonArm();svg.dataset.minute=String(p.minute);svg.dataset.second=String(p.second);
+            }
+            requestAnimationFrame(frame);
+          }
+          if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
           })();
           SWIFT_JS
           python3 - <<'ADD_SCRIPT'
@@ -455,7 +398,7 @@ jobs:
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V42: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; stable twin comets; Turkish labels; fixed-width time digits.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V43: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -466,7 +409,7 @@ jobs:
         timeout-minutes: 18
         run: |
           python3 -m http.server 8765 --directory "$PWD/dist/prague-clock" >/tmp/orloj-http.log 2>&1 &
-          mkdir -p /tmp/orloj-test /tmp/orloj-v42 && cd /tmp/orloj-test
+          mkdir -p /tmp/orloj-test /tmp/orloj-v43 && cd /tmp/orloj-test
           npm install --no-audit --no-fund playwright@1.51.1
           npx playwright install --with-deps chromium
           cat > test.cjs <<'JS'
@@ -491,7 +434,7 @@ jobs:
                 comets: !!document.getElementById('ist-comets'),
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v42/phone-initial.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v43/phone-initial.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
                             await p.waitForFunction(() => document.querySelector('#ist-comets')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-comets'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
               assert.equal(await p.locator('#outerRingBackground,#outerRingTextPath,#outerCircle,#outerRingNumbers,.ring-gap,#innerCircle,#ist-dial-clip').count(),0);
@@ -504,7 +447,9 @@ jobs:
               const minute = Math.floor(Number(await p.locator('#ist-comets').getAttribute('data-minute')));
               const expected = await p.evaluate(() => new Date().getUTCMinutes());
               assert.ok(minute===expected || minute===(expected+59)%60);
-              assert.equal(await p.locator('#ist-minute-marker').count(), 0);
+              assert.equal(await p.locator('#ist-minute-o').textContent(),'O');
+              assert.equal(await p.locator('#ist-comets canvas').count(),0);
+              assert.equal(await p.locator('#ist-swift').count(),1);
               assert.equal(await p.locator('#hand').count(), 1);
               assert.equal(await p.locator('#ist-moon-arm').count(),1);
               assert.ok(await p.locator('#ist-moon-arm').evaluate(e=>Math.hypot(+e.getAttribute('x2'),+e.getAttribute('y2'))>20));
@@ -516,9 +461,10 @@ jobs:
                 const local=parent.inverse().multiply(m);
                 return {x:local.e,y:local.f,sx:local.a,sy:local.d};
               });
-              assert.ok(Math.abs(oph.x)<0.01 && Math.abs(oph.y)<0.01 && Math.abs(oph.sx-0.64)<0.01 && Math.abs(oph.sy-0.64)<0.01, JSON.stringify(oph));
+              assert.ok(Math.abs(oph.x)<0.01 && Math.abs(oph.y)<0.01 && Math.abs(oph.sx-0.77)<0.01 && Math.abs(oph.sy-0.77)<0.01, JSON.stringify(oph));
               assert.ok((await p.locator('#ist-footer').innerText()).includes('UTC+3'));
-              assert.ok((await p.locator('#ist-footer').innerText()).includes('SILA · NOYAN · RAHMİ'));
+              assert.equal(await p.locator('#ist-minute-names').textContent(),'SILA · NOYAN · RAHMİ');
+              assert.match(await p.locator('.ist-solar').innerText(),/BURCUNDA.*\d+\.\d{2} \/ \d+\.\d{2} GÜN/);
               assert.ok(await p.locator('.ist-data').count() === 3);
               assert.match(await p.locator('.ist-data').nth(0).innerText(), /\d{2}:\d{2}.*\d{2}:\d{2}/);
               assert.match(await p.locator('.ist-data').nth(1).innerText(), /\d{2}:\d{2}:\d{2}/);
@@ -542,16 +488,16 @@ jobs:
                     await q.waitForFunction(()=>document.fonts.status==='loaded' && !!document.querySelector('#ist-comets')?.dataset.second,null,{timeout:20000});
                     const info=await q.evaluate(()=>{
                       const svg=document.querySelector('svg:not(.svg-overlay)'), c=document.querySelector('#ist-comets');
-                      const r=c.getBoundingClientRect();
-                      return {canvasWidth:c.width,expectedWidth:Math.round(r.width*Math.min(devicePixelRatio*2,6)),overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
+                      const r=c.getBoundingClientRect(), f=document.getElementById('ist-footer').getBoundingClientRect(), o=document.getElementById('ist-minute-o').transform.baseVal.getItem(0).matrix;
+                      return {footerBottom:f.bottom,viewportHeight:innerHeight,oRadius:Math.hypot(o.e,o.f),oAngle:(Math.atan2(o.e,-o.f)*180/Math.PI+360)%360,overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
                     });
-                    assert.equal(info.canvasWidth,info.expectedWidth);assert.ok(!info.overflow,JSON.stringify(info));
-                    await q.screenshot({path:`/tmp/orloj-v42/${name}-${hour}.png`,fullPage:true,timeout:15000});
+                    assert.ok(info.footerBottom<=info.viewportHeight+2,JSON.stringify(info));assert.ok(Math.abs(info.oRadius-274)<.1);assert.ok(Math.abs(info.oAngle-283.5)<.1);assert.ok(!info.overflow,JSON.stringify(info));
+                    await q.screenshot({path:`/tmp/orloj-v43/${name}-${hour}.png`,fullPage:true,timeout:15000});
                     console.log('GEOMETRY',name,hour,JSON.stringify(info));
                   } finally {await q.close();}
                 }
               }
-              console.log('PASS: title, zodiac count, original hand/star, Turkish footer and twin comets');
+              console.log('PASS: title, zodiac count, original hand/star, Turkish footer and vector comet and minute names');
             } finally {
               await b.close();
             }
@@ -563,8 +509,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v42-preview
-          path: /tmp/orloj-v42/
+          name: orloj-v43-preview
+          path: /tmp/orloj-v43/
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
