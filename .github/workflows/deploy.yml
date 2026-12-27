@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V55
+name: Build and deploy Orloj Istanbul V56.1
 on:
   push:
     branches: [main]
@@ -16,13 +16,13 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Original Orloj source (pinned revision)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: kshetline/prague-clock
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V55 modifications
+      - name: Apply Istanbul V56.1 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -57,7 +57,7 @@ jobs:
             istSunAltitude = 0;
             istMoonAltitude = 0;
             istMoonFraction = 0;
-            zodiacPaths: {[key:string]: {d:string,t:string}} = {"Ari":{"d":"M430 0V488Q430 572 389.5 618.0Q349 664 276 664Q232 664 197.0 642.5Q162 621 142.0 584.5Q122 548 122 501Q122 458 141.0 424.0Q160 390 192.5 370.0Q225 350 265 350V290Q203 290 154.5 317.0Q106 344 78.5 391.5Q51 439 51 501Q51 568 79.0 618.0Q107 668 158.0 696.5Q209 725 276 725Q350 725 396.0 692.0Q442 659 465 587Q488 659 534.5 692.0Q581 725 654 725Q721 725 771.5 696.5Q822 668 850.5 618.0Q879 568 879 501Q879 439 851.5 391.5Q824 344 776.0 317.0Q728 290 665 290V350Q706 350 738.5 370.0Q771 390 789.5 424.0Q808 458 808 501Q808 548 788.0 585.0Q768 622 733.5 643.0Q699 664 654 664Q581 664 540.5 617.5Q500 571 500 488V0Z","t":"translate(-18.532609 14.447464) scale(0.03985507 -0.03985507)"},"Tau":{"d":"M435 -13Q382 -13 335.0 7.5Q288 28 252.5 63.5Q217 99 196.5 146.0Q176 193 176 246Q176 316 210.5 375.5Q245 435 305 470Q237 515 204 580Q181 625 162.0 647.0Q143 669 118.0 676.0Q93 683 51 683V744Q96 744 135.5 739.0Q175 734 203 705Q217 691 229.0 674.5Q241 658 251 638Q271 600 296.0 566.5Q321 533 356 519Q393 505 435 505Q476 505 513.5 522.0Q551 539 576 571Q589 588 600.0 604.5Q611 621 620 639Q638 675 668.0 705.0Q698 735 738 739Q758 741 778.5 742.5Q799 744 819 744V683Q778 683 753.0 676.0Q728 669 709.0 647.5Q690 626 667 581Q633 516 564 470Q625 435 659.5 375.5Q694 316 694 246Q694 192 673.5 145.0Q653 98 617.5 62.5Q582 27 535.0 7.0Q488 -13 435 -13ZM435 61Q486 61 528.0 86.0Q570 111 595.0 153.5Q620 196 620 246Q620 297 595.0 339.0Q570 381 528.0 406.0Q486 431 435 431Q385 431 342.5 406.0Q300 381 275.0 339.0Q250 297 250 246Q250 196 275.0 153.5Q300 111 342.5 86.0Q385 61 435 61Z","t":"translate(-16.664465 14.001982) scale(0.03830911 -0.03830911)"},"Gem":{"d":"M51 -66V-4Q84 9 118.0 19.0Q152 29 187 36V663Q145 672 111.0 682.0Q77 692 51 703V765Q213 699 425 699Q637 699 799 765V703Q741 678 663 662V36Q698 29 731.5 19.0Q765 9 799 -4V-66Q708 -31 618.5 -15.5Q529 0 425 0Q324 0 233.5 -15.5Q143 -31 51 -66ZM257 49Q297 56 339.0 59.0Q381 62 425 62Q469 62 511.0 59.0Q553 56 593 49V649Q511 637 425 637Q340 637 257 649Z","t":"translate(-14.831528 12.196751) scale(0.03489771 -0.03489771)"},"Cnc":{"d":"M258 318Q163 318 107.0 367.0Q51 416 51 497Q51 606 152 659Q256 714 482 714Q550 714 624.0 703.0Q698 692 768.0 672.5Q838 653 892 628V558Q803 601 694.5 623.5Q586 646 482 646Q407 646 368 637Q409 630 437.0 592.0Q465 554 465 497Q465 416 409.0 367.0Q353 318 258 318ZM258 382Q317 382 352.5 413.0Q388 444 388 497Q388 550 352.5 581.0Q317 612 258 612Q197 612 162.5 581.0Q128 550 128 497Q128 444 163.5 413.0Q199 382 258 382ZM461 0Q389 0 311.0 12.5Q233 25 164.5 45.0Q96 65 51 86V156Q140 115 246.0 91.5Q352 68 461 68Q541 68 575 77Q535 82 506.5 120.5Q478 159 478 217Q478 297 534.5 346.5Q591 396 685 396Q780 396 836.0 347.0Q892 298 892 217Q892 111 792 56Q691 0 461 0ZM685 102Q746 102 780.5 133.5Q815 165 815 217Q815 269 781.0 300.5Q747 332 685 332Q624 332 589.5 300.5Q555 269 555 217Q555 165 590.0 133.5Q625 102 685 102Z","t":"translate(-18.501189 14.008323) scale(0.03923900 -0.03923900)"},"Leo":{"d":"M619 -222Q553 -222 514.5 -180.0Q476 -138 476 -64Q476 -17 491.5 39.5Q507 96 536 163Q595 299 595 425Q595 493 572.0 542.5Q549 592 509.5 619.0Q470 646 419 646Q344 646 298.5 596.0Q253 546 253 459Q253 416 264 378Q311 372 347.0 345.0Q383 318 404.0 278.5Q425 239 425 193Q425 142 399.5 99.5Q374 57 332.0 31.5Q290 6 238 6Q187 6 144.5 31.5Q102 57 76.5 99.5Q51 142 51 193Q51 255 89.0 305.5Q127 356 188 373Q176 412 176 458Q176 532 207.0 589.5Q238 647 294.0 680.5Q350 714 424 714Q499 714 555.0 678.5Q611 643 641.5 579.0Q672 515 672 428Q672 384 666.5 338.5Q661 293 645.0 238.5Q629 184 599 112Q554 4 554 -63Q554 -103 575.0 -125.0Q596 -147 630 -147Q663 -147 688 -133L712 -198Q670 -222 619 -222ZM238 82Q268 82 293.5 97.0Q319 112 334.0 137.5Q349 163 349 193Q349 223 334.0 248.5Q319 274 293.5 289.0Q268 304 238 304Q209 304 183.5 288.5Q158 273 142.5 248.0Q127 223 127 193Q127 163 142.0 138.0Q157 113 182.5 97.5Q208 82 238 82Z","t":"translate(-11.819979 7.621795) scale(0.03098291 -0.03098291)"},"Vir":{"d":"M615 -207Q575 -175 557 -91Q479 -133 404 -145V-81Q479 -69 547 -29Q544 3 544 38V532Q544 568 536.0 604.5Q528 641 514 663Q500 651 480.0 624.5Q460 598 440.5 566.0Q421 534 406.5 505.5Q392 477 390 462V0H320V517Q320 554 313.0 591.0Q306 628 290 663Q276 651 256.0 624.5Q236 598 216.5 566.0Q197 534 182.5 505.5Q168 477 166 462V0H96V525Q96 596 51 714H104Q118 692 132.5 657.5Q147 623 160 575Q169 592 187.5 618.0Q206 644 227.0 670.5Q248 697 266 714H325Q343 688 359.5 647.5Q376 607 382 575Q391 593 410.0 618.5Q429 644 451.5 670.0Q474 696 492 714H551Q585 668 599.5 623.0Q614 578 614 528V445Q627 471 651.0 500.0Q675 529 695 545H753Q782 511 799.5 449.5Q817 388 817 313Q817 204 767.0 110.0Q717 16 621 -52Q628 -97 644.0 -134.5Q660 -172 690 -207ZM614 20Q678 76 712.5 151.5Q747 227 747 313Q747 428 715 494Q699 478 678.0 448.5Q657 419 639.5 388.5Q622 358 614 339Z","t":"translate(-13.665581 7.982085) scale(0.03148751 -0.03148751)"},"Lib":{"d":"M51 233V303H317Q280 332 257.5 377.5Q235 423 235 467Q235 531 266.0 582.5Q297 634 350.5 665.0Q404 696 469 696Q534 696 587.0 665.0Q640 634 671.5 582.5Q703 531 703 467Q703 424 681.5 379.0Q660 334 621 303H887V233H516V310Q567 327 600.0 371.0Q633 415 633 467Q633 514 611.5 551.0Q590 588 553.0 609.5Q516 631 469 631Q422 631 385.0 609.0Q348 587 326.5 550.0Q305 513 305 467Q305 414 338.5 370.0Q372 326 422 310V233ZM51 0V70H886V0Z","t":"translate(-18.513158 13.736842) scale(0.03947368 -0.03947368)"},"Sco":{"d":"M767 -191 786 -118H741Q668 -118 625.0 -88.0Q582 -58 563.0 6.5Q544 71 544 176V532Q544 568 536.0 604.5Q528 641 514 663Q500 651 480.0 624.5Q460 598 440.5 566.0Q421 534 406.5 505.5Q392 477 390 462V0H320V517Q320 554 313.0 591.0Q306 628 290 663Q276 651 256.0 624.5Q236 598 216.5 566.0Q197 534 182.5 505.5Q168 477 166 462V0H96V525Q96 596 51 714H104Q118 692 132.5 657.5Q147 623 160 575Q169 592 187.5 618.0Q206 644 227.0 670.5Q248 697 266 714H325Q343 688 359.5 647.5Q376 607 382 575Q391 593 410.0 618.5Q429 644 451.5 670.0Q474 696 492 714H551Q585 668 599.5 623.0Q614 578 614 528V176Q614 87 626.5 36.5Q639 -14 667.0 -35.0Q695 -56 741 -56H786L767 17L903 -87Z","t":"translate(-8.397887 4.603873) scale(0.01760563 -0.01760563)"},"Sgr":{"d":"M96 7 51 53 269 272 137 402 182 447 313 316 624 629H299V693H719L739 674V255H674V587L359 271L492 138L447 93L314 226Z","t":"translate(-16.698251 14.795918) scale(0.04227405 -0.04227405)"},"Cap":{"d":"M325 -192V-137Q392 -137 444.5 -96.0Q497 -55 543 39Q517 79 508.0 130.0Q499 181 499 241V517Q499 564 488.0 595.0Q477 626 451 663Q437 650 418.0 618.0Q399 586 377.0 543.0Q355 500 334.5 451.5Q314 403 296.5 356.0Q279 309 269.0 270.5Q259 232 259 208V0H189V363Q189 426 186.0 471.0Q183 516 175 544Q160 600 129.5 625.0Q99 650 51 650V714Q156 714 205.5 641.5Q255 569 256 408V405Q265 441 285.0 489.0Q305 537 330.0 584.0Q355 631 377.5 666.5Q400 702 413 714H501Q519 693 534.5 661.5Q550 630 559.5 597.0Q569 564 569 535V244Q569 145 588 106Q630 165 671.0 187.5Q712 210 761 210Q831 210 873.0 174.5Q915 139 915 77Q915 8 868.5 -31.0Q822 -70 741 -70Q698 -70 663.5 -57.5Q629 -45 589 -12Q550 -97 480.0 -144.5Q410 -192 325 -192ZM741 -8Q792 -8 821.5 15.5Q851 39 851 77Q851 107 826.5 128.5Q802 150 762 150Q724 150 689.0 126.5Q654 103 620 49Q638 26 673.5 9.0Q709 -8 741 -8Z","t":"translate(-15.460265 8.354305) scale(0.03200883 -0.03200883)"},"Aqr":{"d":"M81 397 51 453 296 599 356 486 544 603 608 486 796 603 890 429 836 397 773 513 585 397 521 513 333 397 269 513ZM81 97 51 153 296 299 356 186 544 303 608 186 796 303 890 129 836 97 773 213 585 97 521 213 333 97 269 213Z","t":"translate(-18.505959 13.766389) scale(0.03933254 -0.03933254)"},"Psc":{"d":"M91 0Q220 174 230 341H51V405H230Q218 577 90 752H164Q294 595 304 405H511Q523 599 651 752H725Q595 579 585 405H764V341H585Q596 173 724 0H651Q520 153 511 341H304Q294 151 164 0Z","t":"translate(-15.714761 14.500000) scale(0.03856383 -0.03856383)"}};
+            zodiacPaths: {[key:string]: {d:string,t:string}} = {"Ari":{"d":"M430 0V488Q430 572 389.5 618.0Q349 664 276 664Q232 664 197.0 642.5Q162 621 142.0 584.5Q122 548 122 501Q122 458 141.0 424.0Q160 390 192.5 370.0Q225 350 265 350V290Q203 290 154.5 317.0Q106 344 78.5 391.5Q51 439 51 501Q51 568 79.0 618.0Q107 668 158.0 696.5Q209 725 276 725Q350 725 396.0 692.0Q442 659 465 587Q488 659 534.5 692.0Q581 725 654 725Q721 725 771.5 696.5Q822 668 850.5 618.0Q879 568 879 501Q879 439 851.5 391.5Q824 344 776.0 317.0Q728 290 665 290V350Q706 350 738.5 370.0Q771 390 789.5 424.0Q808 458 808 501Q808 548 788.0 585.0Q768 622 733.5 643.0Q699 664 654 664Q581 664 540.5 617.5Q500 571 500 488V0Z","t":"translate(-18.532609 14.447464) scale(0.03985507 -0.03985507)"},"Tau":{"d":"M435 -13Q382 -13 335.0 7.5Q288 28 252.5 63.5Q217 99 196.5 146.0Q176 193 176 246Q176 316 210.5 375.5Q245 435 305 470Q237 515 204 580Q181 625 162.0 647.0Q143 669 118.0 676.0Q93 683 51 683V744Q96 744 135.5 739.0Q175 734 203 705Q217 691 229.0 674.5Q241 658 251 638Q271 600 296.0 566.5Q321 533 356 519Q393 505 435 505Q476 505 513.5 522.0Q551 539 576 571Q589 588 600.0 604.5Q611 621 620 639Q638 675 668.0 705.0Q698 735 738 739Q758 741 778.5 742.5Q799 744 819 744V683Q778 683 753.0 676.0Q728 669 709.0 647.5Q690 626 667 581Q633 516 564 470Q625 435 659.5 375.5Q694 316 694 246Q694 192 673.5 145.0Q653 98 617.5 62.5Q582 27 535.0 7.0Q488 -13 435 -13ZM435 61Q486 61 528.0 86.0Q570 111 595.0 153.5Q620 196 620 246Q620 297 595.0 339.0Q570 381 528.0 406.0Q486 431 435 431Q385 431 342.5 406.0Q300 381 275.0 339.0Q250 297 250 246Q250 196 275.0 153.5Q300 111 342.5 86.0Q385 61 435 61Z","t":"translate(-16.664465 14.001982) scale(0.03830911 -0.03830911)"},"Gem":{"d":"M51 -66V-4Q84 9 118.0 19.0Q152 29 187 36V663Q145 672 111.0 682.0Q77 692 51 703V765Q213 699 425 699Q637 699 799 765V703Q741 678 663 662V36Q698 29 731.5 19.0Q765 9 799 -4V-66Q708 -31 618.5 -15.5Q529 0 425 0Q324 0 233.5 -15.5Q143 -31 51 -66ZM257 49Q297 56 339.0 59.0Q381 62 425 62Q469 62 511.0 59.0Q553 56 593 49V649Q511 637 425 637Q340 637 257 649Z","t":"translate(-14.831528 12.196751) scale(0.03489771 -0.03489771)"},"Cnc":{"d":"M258 318Q163 318 107.0 367.0Q51 416 51 497Q51 606 152 659Q256 714 482 714Q550 714 624.0 703.0Q698 692 768.0 672.5Q838 653 892 628V56.18Q803 601 694.5 623.5Q586 646 482 646Q407 646 368 637Q409 630 437.0 592.0Q465 554 465 497Q465 416 409.0 367.0Q353 318 258 318ZM258 382Q317 382 352.5 413.0Q388 444 388 497Q388 550 352.5 581.0Q317 612 258 612Q197 612 162.5 581.0Q128 550 128 497Q128 444 163.5 413.0Q199 382 258 382ZM461 0Q389 0 311.0 12.5Q233 25 164.5 45.0Q96 65 51 86V156Q140 115 246.0 91.5Q352 68 461 68Q541 68 575 77Q535 82 506.5 120.5Q478 159 478 217Q478 297 534.5 346.5Q591 396 685 396Q780 396 836.0 347.0Q892 298 892 217Q892 111 792 56Q691 0 461 0ZM685 102Q746 102 780.5 133.5Q815 165 815 217Q815 269 781.0 300.5Q747 332 685 332Q624 332 589.5 300.5Q555 269 555 217Q555 165 590.0 133.5Q625 102 685 102Z","t":"translate(-18.501189 14.008323) scale(0.03923900 -0.03923900)"},"Leo":{"d":"M619 -222Q553 -222 514.5 -180.0Q476 -138 476 -64Q476 -17 491.5 39.5Q507 96 536 163Q595 299 595 425Q595 493 572.0 542.5Q549 592 509.5 619.0Q470 646 419 646Q344 646 298.5 596.0Q253 546 253 459Q253 416 264 378Q311 372 347.0 345.0Q383 318 404.0 278.5Q425 239 425 193Q425 142 399.5 99.5Q374 57 332.0 31.5Q290 6 238 6Q187 6 144.5 31.5Q102 57 76.5 99.5Q51 142 51 193Q51 255 89.0 305.5Q127 356 188 373Q176 412 176 458Q176 532 207.0 589.5Q238 647 294.0 680.5Q350 714 424 714Q499 714 555.0 678.5Q611 643 641.5 579.0Q672 515 672 428Q672 384 666.5 338.5Q661 293 645.0 238.5Q629 184 599 112Q554 4 554 -63Q554 -103 575.0 -125.0Q596 -147 630 -147Q663 -147 688 -133L712 -198Q670 -222 619 -222ZM238 82Q268 82 293.5 97.0Q319 112 334.0 137.5Q349 163 349 193Q349 223 334.0 248.5Q319 274 293.5 289.0Q268 304 238 304Q209 304 183.5 288.5Q158 273 142.5 248.0Q127 223 127 193Q127 163 142.0 138.0Q157 113 182.5 97.5Q208 82 238 82Z","t":"translate(-11.819979 7.621795) scale(0.03098291 -0.03098291)"},"Vir":{"d":"M615 -207Q575 -175 557 -91Q479 -133 404 -145V-81Q479 -69 547 -29Q544 3 544 38V532Q544 568 536.0 604.5Q528 641 514 663Q500 651 480.0 624.5Q460 598 440.5 566.0Q421 534 406.5 505.5Q392 477 390 462V0H320V517Q320 554 313.0 591.0Q306 628 290 663Q276 651 256.0 624.5Q236 598 216.5 566.0Q197 534 182.5 505.5Q168 477 166 462V0H96V525Q96 596 51 714H104Q118 692 132.5 657.5Q147 623 160 575Q169 592 187.5 618.0Q206 644 227.0 670.5Q248 697 266 714H325Q343 688 359.5 647.5Q376 607 382 575Q391 593 410.0 618.5Q429 644 451.5 670.0Q474 696 492 714H551Q585 668 599.5 623.0Q614 578 614 528V445Q627 471 651.0 500.0Q675 529 695 545H753Q782 511 799.5 449.5Q817 388 817 313Q817 204 767.0 110.0Q717 16 621 -52Q628 -97 644.0 -134.5Q660 -172 690 -207ZM614 20Q678 76 712.5 151.5Q747 227 747 313Q747 428 715 494Q699 478 678.0 448.5Q657 419 639.5 388.5Q622 358 614 339Z","t":"translate(-13.665581 7.982085) scale(0.03148751 -0.03148751)"},"Lib":{"d":"M51 233V303H317Q280 332 257.5 377.5Q235 423 235 467Q235 531 266.0 582.5Q297 634 350.5 665.0Q404 696 469 696Q534 696 587.0 665.0Q640 634 671.5 582.5Q703 531 703 467Q703 424 681.5 379.0Q660 334 621 303H887V233H516V310Q567 327 600.0 371.0Q633 415 633 467Q633 514 611.5 551.0Q590 588 553.0 609.5Q516 631 469 631Q422 631 385.0 609.0Q348 587 326.5 550.0Q305 513 305 467Q305 414 338.5 370.0Q372 326 422 310V233ZM51 0V70H886V0Z","t":"translate(-18.513158 13.736842) scale(0.03947368 -0.03947368)"},"Sco":{"d":"M767 -191 786 -118H741Q668 -118 625.0 -88.0Q582 -58 563.0 6.5Q544 71 544 176V532Q544 568 536.0 604.5Q528 641 514 663Q500 651 480.0 624.5Q460 598 440.5 566.0Q421 534 406.5 505.5Q392 477 390 462V0H320V517Q320 554 313.0 591.0Q306 628 290 663Q276 651 256.0 624.5Q236 598 216.5 566.0Q197 534 182.5 505.5Q168 477 166 462V0H96V525Q96 596 51 714H104Q118 692 132.5 657.5Q147 623 160 575Q169 592 187.5 618.0Q206 644 227.0 670.5Q248 697 266 714H325Q343 688 359.5 647.5Q376 607 382 575Q391 593 410.0 618.5Q429 644 451.5 670.0Q474 696 492 714H551Q585 668 599.5 623.0Q614 578 614 528V176Q614 87 626.5 36.5Q639 -14 667.0 -35.0Q695 -56 741 -56H786L767 17L903 -87Z","t":"translate(-8.397887 4.603873) scale(0.01760563 -0.01760563)"},"Sgr":{"d":"M96 7 51 53 269 272 137 402 182 447 313 316 624 629H299V693H719L739 674V255H674V587L359 271L492 138L447 93L314 226Z","t":"translate(-16.698251 14.795918) scale(0.04227405 -0.04227405)"},"Cap":{"d":"M325 -192V-137Q392 -137 444.5 -96.0Q497 -55 543 39Q517 79 508.0 130.0Q499 181 499 241V517Q499 564 488.0 595.0Q477 626 451 663Q437 650 418.0 618.0Q399 586 377.0 543.0Q355 500 334.5 451.5Q314 403 296.5 356.0Q279 309 269.0 270.5Q259 232 259 208V0H189V363Q189 426 186.0 471.0Q183 516 175 544Q160 600 129.5 625.0Q99 650 51 650V714Q156 714 205.5 641.5Q255 569 256 408V405Q265 441 285.0 489.0Q305 537 330.0 584.0Q355 631 377.5 666.5Q400 702 413 714H501Q519 693 534.5 661.5Q550 630 559.5 597.0Q569 564 569 535V244Q569 145 588 106Q630 165 671.0 187.5Q712 210 761 210Q831 210 873.0 174.5Q915 139 915 77Q915 8 868.5 -31.0Q822 -70 741 -70Q698 -70 663.5 -57.5Q629 -45 589 -12Q550 -97 480.0 -144.5Q410 -192 325 -192ZM741 -8Q792 -8 821.5 15.5Q851 39 851 77Q851 107 826.5 128.5Q802 150 762 150Q724 150 689.0 126.5Q654 103 620 49Q638 26 673.5 9.0Q709 -8 741 -8Z","t":"translate(-15.460265 8.354305) scale(0.03200883 -0.03200883)"},"Aqr":{"d":"M81 397 51 453 296 599 356 486 544 603 608 486 796 603 890 429 836 397 773 513 585 397 521 513 333 397 269 513ZM81 97 51 153 296 299 356 186 544 303 608 186 796 303 890 129 836 97 773 213 585 97 521 213 333 97 269 213Z","t":"translate(-18.505959 13.766389) scale(0.03933254 -0.03933254)"},"Psc":{"d":"M91 0Q220 174 230 341H51V405H230Q218 577 90 752H164Q294 595 304 405H511Q523 599 651 752H725Q595 579 585 405H764V341H585Q596 173 724 0H651Q520 153 511 341H304Q294 151 164 0Z","t":"translate(-15.714761 14.500000) scale(0.03856383 -0.03856383)"}};
             private istSkyRadius = 250*Math.tan((90-23.5)*Math.PI/360);
             private istProject(ra:number, dec:number, lst:number): {x:number,y:number,alt:number} {
               const d=dec*Math.PI/180, h=(lst-ra)*Math.PI/180, p=41.0082*Math.PI/180;
@@ -81,7 +81,11 @@ jobs:
               this.istSunTransform=`translate(${a.x},${a.y})`;
               this.istMoonTransform=`translate(${b.x},${b.y})`;
               this.istSunAltitude=a.alt; this.istMoonAltitude=b.alt;
-              const fraction=AE.Illumination(AE.Body.Moon,now).phase_fraction;
+              // Phase angle at the Moon, using observer-relative equatorial vectors in AU.
+              const vector=(q:{ra:number,dec:number,dist:number})=>{const r=q.ra*Math.PI/12,d=q.dec*Math.PI/180;return [q.dist*Math.cos(d)*Math.cos(r),q.dist*Math.cos(d)*Math.sin(r),q.dist*Math.sin(d)];};
+              const sv=vector(sun), mv=vector(moon), sm=sv.map((x,i)=>x-mv[i]);
+              const cosPhase=sm.reduce((sum,x,i)=>sum-x*mv[i],0)/(Math.hypot(...sm)*Math.hypot(...mv));
+              const fraction=(1+Math.max(-1,Math.min(1,cosPhase)))/2;
               this.istMoonFraction=fraction;
               const rx=Math.abs(2*fraction-1)*12;
               const sweep=fraction>=0.5?1:0;
@@ -178,6 +182,10 @@ jobs:
               s = sub(s, "    setTimeout(() => document.getElementById('graphics-credit').style.opacity = '0', 15000);", '')
               s = sub(s, '    const doResize = (): void => {', '    const doResize = (): void => {\n      if (window.visualViewport && Math.abs(window.visualViewport.scale - 1) > 0.015) return;')
               s = sub(s, 'const height = window.innerHeight;', 'const height = document.documentElement.clientHeight;')
+              # Legacy rise/set panel is hidden; refresh its values once per civil day.
+              s = sub(s, "  handAngle = 0;", "  private legacyRiseSetDay = '';\n  handAngle = 0;")
+              a=s.index('    [this.sunrise, this.sunset] ='); b=s.index('    this.checkPlanetOverlaps();',a)
+              s=s[:a]+"    const legacyDay = wt.year + '-' + wt.month + '-' + wt.day;\n    if (forceUpdate || legacyDay !== this.legacyRiseSetDay) {\n      this.legacyRiseSetDay = legacyDay;\n"+s[a:b]+"    }\n\n"+s[b:]
               return s
           edit('src/app/app.component.ts', component)
 
@@ -207,24 +215,14 @@ jobs:
 
           def index_html(s):
               s = re.sub(r'(<html\b[^>]*?\blang=)[\"\'][^\"\']*[\"\']', r'\1"en-US"', s, count=1, flags=re.I)
-              s = re.sub(r'<title>.*?</title>', '<title>Prag Astronomik Saati</title>', s, count=1, flags=re.S)
-              meta = '<meta name="description" content="Prag Astronomik Saati">\n  <meta property="og:title" content="Prag Astronomik Saati">\n  <meta property="og:description" content="Prag Astronomik Saati">\n  <meta name="apple-mobile-web-app-title" content="Prag Astronomik Saati">'
-              if 'apple-mobile-web-app-title' not in s:
-                  s = s.replace('</head>', '  ' + meta + '\n</head>', 1)
-              else:
-                  s = re.sub(r'<meta name="description"[^>]*>', '<meta name="description" content="Prag Astronomik Saati">', s)
-                  s = re.sub(r'<meta property="og:title"[^>]*>', '<meta property="og:title" content="Prag Astronomik Saati">', s)
-                  s = re.sub(r'<meta property="og:description"[^>]*>', '<meta property="og:description" content="Prag Astronomik Saati">', s)
-                  s = re.sub(r'<meta name="apple-mobile-web-app-title"[^>]*>', '<meta name="apple-mobile-web-app-title" content="Prag Astronomik Saati">', s)
+              s = re.sub(r'<title>.*?</title>', '<title>Noyan’ın Astronomik Saati</title>', s, count=1, flags=re.S)
+              # Replace existing preview metadata before inserting a single consistent set.
               s = re.sub(r'<script[^>]*src="assets/home-page-lang.js"[^>]*></script>', '', s)
-              s = re.sub(r'<meta property="og:image"[^>]*>', '', s)
-              s = re.sub(r'<meta property="og:url"[^>]*>', '<meta property="og:url" content="https://orlojnoyan.com/">', s)
-              for key in ['description','og:title','og:description']:
-                  seen=set()
-                  def dedupe(m):
-                      if key in seen: return ''
-                      seen.add(key); return m.group(0)
-                  s=re.sub(r'<meta (?:name|property)="'+re.escape(key)+r'"[^>]*>',dedupe,s)
+              for key in ['description','og:title','og:description','og:url','og:image','apple-mobile-web-app-title','twitter:title','twitter:description','twitter:url','twitter:image']:
+                  s = re.sub(r'<meta (?:name|property)="'+re.escape(key)+r'"[^>]*>', '', s, flags=re.I)
+              s = re.sub(r'<link\b[^>]*rel="canonical"[^>]*>', '', s, flags=re.I)
+              meta = '<meta name="description" content="Noyan’ın Astronomik Saati">\n  <meta property="og:title" content="Noyan’ın Astronomik Saati">\n  <meta property="og:description" content="Noyan’ın Astronomik Saati">\n  <meta property="og:url" content="https://noyanakman.com/">\n  <meta name="apple-mobile-web-app-title" content="Noyan’ın Astronomik Saati">\n  <link rel="canonical" href="https://noyanakman.com/">'
+              s = s.replace('</head>', '  ' + meta + '\n</head>', 1)
               return s
           edit('src/index.html', index_html)
 
@@ -316,7 +314,7 @@ jobs:
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V55: maximized dial, Turkish labels, original sun/moon size, twin comet markers, vector Earth, inward vector edge fade. */
+          /* Istanbul V56.1: maximized dial, Turkish labels, original sun/moon size, twin comet markers, vector Earth, inward vector edge fade. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
           #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
@@ -435,7 +433,7 @@ jobs:
           p.write_text(p.read_text(encoding='utf-8')+'\nhtml {overflow:auto !important; -webkit-text-size-adjust:100%; text-size-adjust:100%;} body {height:auto;min-height:100vh;position:relative;}\n',encoding='utf-8')
           PYTHON_PATCH
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 16
 
@@ -446,6 +444,10 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           ae_tmp=$(mktemp -d)
           npm pack astronomy-engine@2.1.19 --pack-destination "$ae_tmp" --silent
+          # Verify the tarball against registry integrity metadata before extraction.
+          ae_expected=$(npm view astronomy-engine@2.1.19 dist.integrity)
+          ae_actual="sha512-$(openssl dgst -sha512 -binary "$ae_tmp/astronomy-engine-2.1.19.tgz" | openssl base64 -A)"
+          test "$ae_expected" = "$ae_actual"
           mkdir -p node_modules/astronomy-engine
           tar -xzf "$ae_tmp/astronomy-engine-2.1.19.tgz" -C node_modules/astronomy-engine --strip-components=1
           rm -rf "$ae_tmp"
@@ -596,7 +598,7 @@ jobs:
               assert copyright>=0
               out.write_text(text[copyright:end]+'\n',encoding='utf-8')
           AE_LICENSE
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V55: Noto Sans Symbols OFL vector zodiac; exact 6-degree ticks; independent Swiss Ephemeris reference tests; Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; exact temporal-hour curves on the original dial radius; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet; inward vector edge fade without a frame; reduced name glyphs.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V56.1: Noto Sans Symbols OFL vector zodiac; exact 6-degree ticks; independent Swiss Ephemeris reference tests; Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; exact temporal-hour curves on the original dial radius; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet; inward vector edge fade without a frame; reduced name glyphs.' > dist/prague-clock/MODIFICATIONS.txt
           cat > dist/prague-clock/NOTO-SYMBOLS-LICENSE.txt <<'NOTO_LICENSE'
           Noto Sans Symbols — SVG outlines derived from Noto Sans Symbols Regular.
           Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -757,16 +759,76 @@ jobs:
           NOTO_LICENSE
           find dist/prague-clock -type f -name "*.map" -delete
           touch dist/prague-clock/.nojekyll
+          python3 - <<'OFFLINE'
+          from pathlib import Path
+          import hashlib,json
+          root=Path('dist/prague-clock')
+          # Cache the complete static application, including lazy bundles and local fonts.
+          files=sorted(p for p in root.rglob('*') if p.is_file() and not p.name.endswith('.map'))
+          digest=hashlib.sha256()
+          for p in files:
+              digest.update(p.relative_to(root).as_posix().encode()); digest.update(p.read_bytes())
+          version='orloj-'+digest.hexdigest()[:20]
+          urls=['./'+p.relative_to(root).as_posix() for p in files]
+          worker="""const CACHE = %s, ASSETS = %s;
+          self.addEventListener('install', event => {event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(u => new Request(u, {cache: 'reload'})))));});
+          self.addEventListener('activate', event => {event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('orloj-') && k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+          self.addEventListener('message', event => {if(event.data === 'activate-update') self.skipWaiting();});
+          self.addEventListener('fetch', event => {
+            const request=event.request;
+            if(request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+            event.respondWith(caches.open(CACHE).then(async cache => {
+              const path = new URL(request.url).pathname;
+              if(request.mode === 'navigate' && (path === '/' || path === '/index.html')) return (await cache.match('./index.html')) || fetch(request);
+              return (await cache.match(request)) || fetch(request);
+            }));
+          });
+          """%(json.dumps(version),json.dumps(urls))
+          (root/'sw.js').write_text(worker,encoding='utf-8')
+          # Register after page load, never block the clock on offline setup.
+          registration="""(function(){
+            if(!('serviceWorker' in navigator)) return;
+            window.addEventListener('load',function(){
+              navigator.serviceWorker.register('./sw.js').then(function(reg){
+                var requested=false;
+                navigator.serviceWorker.addEventListener('controllerchange',function(){if(requested) location.reload();});
+                var check=function(){
+                  if(document.hidden || !navigator.onLine) return;
+                  reg.update().catch(function(){});
+                  var hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+                  if(hour===4 && reg.waiting && (!window.visualViewport || Math.abs(window.visualViewport.scale-1)<0.015)){
+                    requested=true;reg.waiting.postMessage('activate-update');
+                  }
+                };
+                setInterval(check,60000);
+              }).catch(function(e){console.warn('Offline cache unavailable',e);});
+            });
+          })();"""
+          (root/'offline.js').write_text(registration,encoding='utf-8')
+          # Include registration in cache manifest and compute version from final index.
+          index=root/'index.html'
+          index.write_text(index.read_text(encoding='utf-8').replace('</body>','<script src="offline.js" defer></script></body>'),encoding='utf-8')
+          # offline.js is new; it must be cached as well.
+          (root/'sw.js').write_text(worker.replace('const CACHE = '+json.dumps(version)+', ASSETS = '+json.dumps(urls), 'const CACHE = '+json.dumps(version)+', ASSETS = '+json.dumps(urls+['./offline.js'])),encoding='utf-8')
+          final = sorted(p for p in root.rglob('*')
+                         if p.is_file() and p.name != 'sw.js' and not p.name.endswith('.map'))
+          h = hashlib.sha256(worker.encode())
+          for p in final:
+              h.update(p.relative_to(root).as_posix().encode())
+              h.update(p.read_bytes())
+          t = (root/'sw.js').read_text(encoding='utf-8')
+          (root/'sw.js').write_text(t.replace(version, 'orloj-' + h.hexdigest()[:20]),encoding='utf-8')
+          OFFLINE
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Browser smoke test before deployment
         timeout-minutes: 18
         run: |
           python3 -m http.server 8765 --directory "$PWD/dist/prague-clock" >/tmp/orloj-http.log 2>&1 &
-          mkdir -p /tmp/orloj-test /tmp/orloj-v55 && cd /tmp/orloj-test
+          mkdir -p /tmp/orloj-test /tmp/orloj-v56-1 && cd /tmp/orloj-test
           npm install --no-audit --no-fund playwright@1.51.1
           npx playwright install --with-deps chromium
           cat > test.cjs <<'JS'
@@ -792,7 +854,7 @@ jobs:
                 vectorEarth: !!document.getElementById('ist-vector-earth'),
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v55/phone-initial.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v56-1/phone-initial.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
                             await p.waitForFunction(() => document.querySelector('#ist-comets')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-comets'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
               assert.equal(await p.locator('#outerRingBackground,#outerRingTextPath,#outerCircle,#outerRingNumbers,.ring-gap,#innerCircle,#ist-dial-clip').count(),0);
@@ -821,7 +883,7 @@ jobs:
               assert.ok(await p.locator('#ist-moon-arm').evaluate(e=>Math.hypot(+e.getAttribute('x2'),+e.getAttribute('y2'))>20));
               assert.equal(await p.locator('.ist-event-label').count(),4);
               assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(), 1);
-              assert.equal(await p.title(), 'Prag Astronomik Saati');
+              assert.equal(await p.title(), 'Noyan’ın Astronomik Saati');
               const oph = await p.locator('#symbols .ist-oph').evaluate(e => {
                 const m=e.getCTM(), parent=e.parentElement.getCTM();
                 const local=parent.inverse().multiply(m);
@@ -902,10 +964,11 @@ jobs:
                 try{
                   await q.clock.setFixedTime(new Date(ref.iso));await q.goto('http://localhost:8765',{waitUntil:'load'});
                   await q.waitForFunction(()=>document.querySelector('#ist-comets')?.dataset.second!==undefined);
-                  const got=await q.evaluate(()=>{const base=document.querySelector('.svg-overlay g.content').getScreenCTM().inverse();const pos=id=>{const p=new DOMPoint(0,0).matrixTransform(document.getElementById(id).getScreenCTM()).matrixTransform(base);return [p.x,p.y];};const c=document.querySelector('#ist-comets'),m=document.querySelector('#ist-swift').transform.baseVal.consolidate().matrix;return {sun:pos('sunGroup'),moon:pos('ist-true-moon'),comet:(Math.atan2(m.b,m.a)*180/Math.PI+360)%360,second:Number(c.dataset.second),ticks:document.querySelectorAll('#ist-exact-ticks > g').length};});
+                  const got=await q.evaluate(()=>{const base=document.querySelector('.svg-overlay g.content').getScreenCTM().inverse();const pos=id=>{const p=new DOMPoint(0,0).matrixTransform(document.getElementById(id).getScreenCTM()).matrixTransform(base);return [p.x,p.y];};const c=document.querySelector('#ist-comets'),m=document.querySelector('#ist-swift').transform.baseVal.consolidate().matrix;return {sidereal:document.querySelectorAll('.ist-date .ist-clock')[1].textContent,sun:pos('sunGroup'),moon:pos('ist-true-moon'),comet:(Math.atan2(m.b,m.a)*180/Math.PI+360)%360,second:Number(c.dataset.second),ticks:document.querySelectorAll('#ist-exact-ticks > g').length};});
                   for(const key of ['sun','moon'])assert.ok(Math.hypot(got[key][0]-ref[key][0],got[key][1]-ref[key][1])<.2,JSON.stringify({ref,got,key}));
                   assert.ok(Math.abs(((got.comet-got.second*6+540)%360)-180)<.01);
                   assert.equal(got.ticks,60);
+                  const st=got.sidereal.split(':').map(Number);const deg=(st[0]+st[1]/60+st[2]/3600)*15;assert.ok(Math.abs(((deg-ref.lst+540)%360)-180)<.015,JSON.stringify({ref,got}));
                 }finally{await q.close();}
               }
               await p.waitForTimeout(20000);
@@ -941,7 +1004,7 @@ jobs:
                       return {footerBottom:f.bottom,viewportHeight:innerHeight,oRadius:Math.hypot(o.e,o.f),oAngle:(Math.atan2(o.e,-o.f)*180/Math.PI+360)%360,overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
                     });
                     assert.ok(info.footerBottom<=info.viewportHeight+2,JSON.stringify(info));assert.ok(Math.abs(info.oRadius-263)<.1);assert.ok(Math.abs(info.oAngle-(minute*6+1.5))<.1);assert.ok(!info.overflow,JSON.stringify(info));
-                    await q.screenshot({path:`/tmp/orloj-v55/${name}-${hour}.png`,fullPage:true,timeout:15000});
+                    await q.screenshot({path:`/tmp/orloj-v56-1/${name}-${hour}.png`,fullPage:true,timeout:15000});
                     console.log('GEOMETRY',name,hour,JSON.stringify(info));
                   } finally {await q.close();}
                 }
@@ -956,13 +1019,13 @@ jobs:
 
       - name: Upload preview (even if smoke test fails)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: orloj-v55-preview
-          path: /tmp/orloj-v55/
+          name: orloj-v56-1-preview
+          path: /tmp/orloj-v56-1/
           if-no-files-found: ignore
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: dist/prague-clock
 
