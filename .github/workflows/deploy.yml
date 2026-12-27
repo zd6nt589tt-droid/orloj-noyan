@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V41
+name: Build and deploy Orloj Istanbul V42
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V41 modifications
+      - name: Apply Istanbul V42 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -132,6 +132,16 @@ jobs:
               return src.replace('platformBrowserDynamic().bootstrapModule', "orlojTime.initTimezoneLarge();\nif ((globalThis as any).$localize) (globalThis as any).$localize.locale = 'en-US';\nplatformBrowserDynamic().bootstrapModule", 1)
           edit('src/main.ts', full_timezones)
 
+          # The kiosk has a single internal locale; Turkish display strings are independent.
+          p = Path('src/locales/locale-info.ts')
+          t = p.read_text(encoding='utf-8')
+          p.write_text(t + "\nspecificLocale = 'en-US';\ncurrentLocale = 'en-US';\nlocaleSuffix = '';\n", encoding='utf-8')
+          # Angular may render this hidden panel before its parent assigns settingsHolder.
+          p = Path('src/advanced-options/advanced-options.component.html')
+          t = p.read_text(encoding='utf-8')
+          p.write_text('<ng-container *ngIf="settingsHolder">\n' + t + '\n</ng-container>\n', encoding='utf-8')
+
+
           def index_html(s):
               s = re.sub(r'(<html\b[^>]*?\blang=)[\"\'][^\"\']*[\"\']', r'\1"en-US"', s, count=1, flags=re.I)
               s = re.sub(r'<title>.*?</title>', '<title>Prag Astronomik Saati</title>', s, count=1, flags=re.S)
@@ -209,7 +219,7 @@ jobs:
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V41: maximized dial, Turkish labels, original sun/moon size, twin comet markers. */
+          /* Istanbul V42: maximized dial, Turkish labels, original sun/moon size, twin comet markers. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
           #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
@@ -445,7 +455,7 @@ jobs:
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V41: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; stable twin comets; Turkish labels; fixed-width time digits.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V42: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; stable twin comets; Turkish labels; fixed-width time digits.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -456,7 +466,7 @@ jobs:
         timeout-minutes: 18
         run: |
           python3 -m http.server 8765 --directory "$PWD/dist/prague-clock" >/tmp/orloj-http.log 2>&1 &
-          mkdir -p /tmp/orloj-test /tmp/orloj-v41 && cd /tmp/orloj-test
+          mkdir -p /tmp/orloj-test /tmp/orloj-v42 && cd /tmp/orloj-test
           npm install --no-audit --no-fund playwright@1.51.1
           npx playwright install --with-deps chromium
           cat > test.cjs <<'JS'
@@ -466,8 +476,9 @@ jobs:
             const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
             try {
               const p = await b.newPage({ viewport: { width: 393, height: 852 }, timezoneId: 'America/New_York' });
-              p.on('pageerror', e => console.log('PAGE ERROR:', e.stack || e.message));
-              p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('BROWSER:', m.type(), m.text()); });
+              const runtimeErrors=[];
+              p.on('pageerror', e => {runtimeErrors.push(e.message); console.log('PAGE ERROR:', e.stack || e.message);});
+              p.on('console', m => { if(m.type()==='error' && /RangeError|TypeError/.test(m.text())) runtimeErrors.push(m.text()); if (m.type() === 'error' || m.type() === 'warning') console.log('BROWSER:', m.type(), m.text()); });
               await p.goto('http://localhost:8765', { waitUntil: 'domcontentloaded' });
               await p.waitForTimeout(3000);
               console.log('DIAGNOSTICS:', JSON.stringify(await p.evaluate(() => ({
@@ -480,7 +491,7 @@ jobs:
                 comets: !!document.getElementById('ist-comets'),
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v41/phone-initial.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v42/phone-initial.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
                             await p.waitForFunction(() => document.querySelector('#ist-comets')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-comets'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
               assert.equal(await p.locator('#outerRingBackground,#outerRingTextPath,#outerCircle,#outerRingNumbers,.ring-gap,#innerCircle,#ist-dial-clip').count(),0);
@@ -519,24 +530,26 @@ jobs:
               }));
               assert.equal(stable.length,2); assert.ok(stable.every(v=>v<0.1),JSON.stringify(stable));
               assert.equal(await p.locator('#ist-sun-gold-core').count(),1);
+              assert.equal(runtimeErrors.length,0,runtimeErrors.join('\n'));
               for(const [name,width,height,dpr] of [['phone',393,852,3],['tablet',768,1024,2],['desktop',1920,1080,1],['tv4k',3840,2160,1]]) {
-                const q=await b.newPage({viewport:{width,height},deviceScaleFactor:dpr,timezoneId:'Europe/Istanbul'});
-                try {
-                  for(const hour of [0,6,12,18]) {
+                for(const hour of [0,6,12,18]) {
+                  const q=await b.newPage({viewport:{width,height},deviceScaleFactor:dpr,timezoneId:'Europe/Istanbul'});
+                  try {
                     await q.clock.setFixedTime(new Date(Date.UTC(2026,11,27,hour-3,47,15)));
                     await q.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
                     await q.waitForFunction(()=>Math.floor(Number(document.querySelector('#ist-comets')?.dataset.minute||-1))===47,null,{timeout:20000});
-                    await q.evaluate(()=>document.fonts.ready);
+                    await q.waitForLoadState('load');
+                    await q.waitForFunction(()=>document.fonts.status==='loaded' && !!document.querySelector('#ist-comets')?.dataset.second,null,{timeout:20000});
                     const info=await q.evaluate(()=>{
                       const svg=document.querySelector('svg:not(.svg-overlay)'), c=document.querySelector('#ist-comets');
                       const r=c.getBoundingClientRect();
                       return {canvasWidth:c.width,expectedWidth:Math.round(r.width*Math.min(devicePixelRatio*2,6)),overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
                     });
                     assert.equal(info.canvasWidth,info.expectedWidth);assert.ok(!info.overflow,JSON.stringify(info));
-                    await q.screenshot({path:`/tmp/orloj-v41/${name}-${hour}.png`,fullPage:true,timeout:15000});
+                    await q.screenshot({path:`/tmp/orloj-v42/${name}-${hour}.png`,fullPage:true,timeout:15000});
                     console.log('GEOMETRY',name,hour,JSON.stringify(info));
-                  }
-                } finally {await q.close();}
+                  } finally {await q.close();}
+                }
               }
               console.log('PASS: title, zodiac count, original hand/star, Turkish footer and twin comets');
             } finally {
@@ -550,8 +563,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v41-preview
-          path: /tmp/orloj-v41/
+          name: orloj-v42-preview
+          path: /tmp/orloj-v42/
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
