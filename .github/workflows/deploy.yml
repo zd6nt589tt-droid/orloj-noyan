@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V30
+name: Build and deploy Orloj Istanbul V31
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V30 modifications
+      - name: Apply Istanbul V31 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -129,10 +129,11 @@ jobs:
           def full_timezones(src):
               if "import orlojTime from '@tubular/time';" not in src:
                   src = "import orlojTime from '@tubular/time';\n" + src
-              return src.replace('platformBrowserDynamic().bootstrapModule', 'orlojTime.initTimezoneLarge();\nplatformBrowserDynamic().bootstrapModule', 1)
+              return src.replace('platformBrowserDynamic().bootstrapModule', "orlojTime.initTimezoneLarge();\nif ((globalThis as any).$localize) (globalThis as any).$localize.locale = 'en-US';\nplatformBrowserDynamic().bootstrapModule", 1)
           edit('src/main.ts', full_timezones)
 
           def index_html(s):
+              s = re.sub(r'(<html\b[^>]*?\blang=)[\"\'][^\"\']*[\"\']', r'\1"en-US"', s, count=1, flags=re.I)
               s = re.sub(r'<title>.*?</title>', '<title>Prag Astronomik Saati</title>', s, count=1, flags=re.S)
               meta = '<meta name="description" content="Prag Astronomik Saati">\n  <meta property="og:title" content="Prag Astronomik Saati">\n  <meta property="og:description" content="Prag Astronomik Saati">\n  <meta name="apple-mobile-web-app-title" content="Prag Astronomik Saati">'
               if 'apple-mobile-web-app-title' not in s:
@@ -259,12 +260,15 @@ jobs:
               for(const [el,prop,color] of changes) el.style.setProperty(prop,color,'important');
             }
             function start() {
-              const wrapper=document.querySelector('#svg-wrapper');
-              const svg=wrapper && wrapper.querySelector('svg');
-              if(!svg || !svg.querySelector('#symbols') || svg.querySelectorAll('#symbols > g').length!==13) {
+              const symbols=document.getElementById('symbols');
+              let svg=symbols && symbols.ownerSVGElement;
+              while(svg && svg.ownerSVGElement) svg=svg.ownerSVGElement;
+              const wrapper=svg && (svg.closest('#svg-wrapper') || svg.parentElement);
+              if(!wrapper || !svg || Array.from(symbols.children).filter(e=>e.localName==='g').length!==13) {
                 setTimeout(start,100); return;
               }
-              recolor(svg);
+              if(document.getElementById('ist-swift-tuttle')) return;
+              try { recolor(svg); } catch(e) { console.error('Orloj palette:',e); }
               const canvas=document.createElement('canvas');
               canvas.id='ist-swift-tuttle';
               canvas.setAttribute('aria-hidden','true');
@@ -274,14 +278,24 @@ jobs:
               if(!ctx) return;
               const tau=Math.PI*2;
               let w=0,h=0,dpr=0;
+              const sprites=new Map();
               function glow(x,y,r,inner,outer,alpha) {
                 if(r<=0 || alpha<=0) return;
-                const grad=ctx.createRadialGradient(x,y,0,x,y,r);
-                grad.addColorStop(0,inner); grad.addColorStop(.35,outer); grad.addColorStop(1,'rgba(0,0,0,0)');
-                ctx.globalAlpha=alpha; ctx.fillStyle=grad;
-                ctx.fillRect(x-r,y-r,2*r,2*r);
+                const key=inner+'|'+outer;
+                let sprite=sprites.get(key);
+                if(!sprite) {
+                  sprite=document.createElement('canvas'); sprite.width=sprite.height=128;
+                  const sc=sprite.getContext('2d');
+                  if(!sc) return;
+                  const grad=sc.createRadialGradient(64,64,0,64,64,64);
+                  grad.addColorStop(0,inner); grad.addColorStop(.35,outer); grad.addColorStop(1,'rgba(0,0,0,0)');
+                  sc.fillStyle=grad; sc.fillRect(0,0,128,128); sprites.set(key,sprite);
+                }
+                ctx.globalAlpha=alpha; ctx.drawImage(sprite,x-r,y-r,2*r,2*r);
               }
               function frame() {
+                requestAnimationFrame(frame);
+                if(document.hidden) return;
                 const rect=canvas.getBoundingClientRect(), ratio=Math.min(window.devicePixelRatio||1,2);
                 if(rect.width!==w || rect.height!==h || ratio!==dpr) {
                   w=rect.width; h=rect.height; dpr=ratio;
@@ -317,7 +331,6 @@ jobs:
                   ctx.globalAlpha=1;ctx.fillStyle='#FFFFF5';ctx.beginPath();ctx.arc(x,y,Math.max(1,1.7*unit),0,tau);ctx.fill();
                   canvas.dataset.minute=String(minute);canvas.dataset.second=String(second);
                 }
-                requestAnimationFrame(frame);
               }
               requestAnimationFrame(frame);
             }
@@ -333,7 +346,7 @@ jobs:
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
           find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V30 modifications: Istanbul location and timezone; browser title set to Prag Astronomik Saati; matte palette; discrete minute dot and animated Swift-Tuttle second indicator without new rings, ticks or numerals; live Istanbul clock in footer; 13 solar constellations mapped onto the original ecliptic wheel; enlarged zodiac glyphs tuned to the real-clock photo; enlarged Sun and Moon; white background; simplified footer credits; Istanbul sunrise, sunset, apparent local sidereal time and elapsed days in current solar constellation.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V31 modifications: Istanbul location and timezone; browser title set to Prag Astronomik Saati; matte palette; discrete minute dot and animated Swift-Tuttle second indicator without new rings, ticks or numerals; live Istanbul clock in footer; 13 solar constellations mapped onto the original ecliptic wheel; enlarged zodiac glyphs tuned to the real-clock photo; enlarged Sun and Moon; white background; simplified footer credits; Istanbul sunrise, sunset, apparent local sidereal time and elapsed days in current solar constellation.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -367,10 +380,10 @@ jobs:
                 handCount: document.querySelectorAll('#hand').length,
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v30.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v31.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
               assert.equal(await p.locator('#minute-scale, .ist-minute, .ist-second-on').count(), 0);
-              await p.waitForFunction(() => document.querySelector('#ist-swift-tuttle')?.dataset.second !== undefined);
+              await p.waitForFunction(() => document.querySelector('#ist-swift-tuttle')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-swift-tuttle'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
               const phase1 = await p.locator('#ist-swift-tuttle').getAttribute('data-second');
               await p.waitForTimeout(400);
               const phase2 = await p.locator('#ist-swift-tuttle').getAttribute('data-second');
@@ -404,8 +417,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v30-preview
-          path: /tmp/orloj-v30.png
+          name: orloj-v31-preview
+          path: /tmp/orloj-v31.png
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
