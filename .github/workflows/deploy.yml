@@ -1,4 +1,4 @@
-name: Build and deploy Orloj Istanbul V53
+name: Build and deploy Orloj Istanbul V54
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
           ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
 
-      - name: Apply Istanbul V53 modifications
+      - name: Apply Istanbul V54 modifications
         run: |
           python3 - <<'PYTHON_PATCH'
           from pathlib import Path
@@ -134,7 +134,7 @@ jobs:
             private updateDisplayTime(): void {
               const now=new Date();
               this.istClock=this.displayClockFormat.format(now);
-              this.istDate=this.displayDateFormat.format(now);
+              this.istDate=this.displayDateFormat.format(now).toLocaleUpperCase('tr-TR');
               this.updateExactSky(now);
               const ms=now.getTime();
               const local=new Date(ms+10800000);
@@ -173,12 +173,16 @@ jobs:
               s = sub(s, '    const format = this.isoFormat ? DATETIME_LOCAL', '    this.siderealAngle = (AE.SiderealTime(new Date(this.time))*15 + 28.9784 - 90 + 360)%360;\n    const format = this.isoFormat ? DATETIME_LOCAL')
               s = sub(s, '    const format = this.isoFormat ? DATETIME_LOCAL', '    this.handAngle = (((this.time + 10800000) % 86400000 + 86400000) % 86400000) / 240000 - 180;\n    const format = this.isoFormat ? DATETIME_LOCAL')
               s = sub(s, 'const newTime = floor(Date.now() / 60000) * 60000;', 'const newTime = floor(Date.now() / 1000) * 1000;')
+              s = sub(s, "    setTimeout(() => document.getElementById('graphics-credit').style.opacity = '0', 15000);", '')
+              s = sub(s, '    const doResize = (): void => {', '    const doResize = (): void => {\n      if (window.visualViewport && Math.abs(window.visualViewport.scale - 1) > 0.015) return;')
+              s = sub(s, 'const height = window.innerHeight;', 'const height = document.documentElement.clientHeight;')
               return s
           edit('src/app/app.component.ts', component)
 
           def full_timezones(src):
               if "import orlojTime from '@tubular/time';" not in src:
                   src = "import orlojTime from '@tubular/time';\n" + src
+              src = re.sub(r'const width = Math.min\(window.innerWidth, document.documentElement.clientWidth\);.*?\nlet screenOrientationSucceeded', 'let screenOrientationSucceeded', src, count=1, flags=re.S)
               return src.replace('platformBrowserDynamic().bootstrapModule', "orlojTime.initTimezoneLarge();\nif ((globalThis as any).$localize) (globalThis as any).$localize.locale = 'en-US';\nplatformBrowserDynamic().bootstrapModule", 1)
           edit('src/main.ts', full_timezones)
 
@@ -239,7 +243,7 @@ jobs:
               b = s.index('                  </g>', a)
               s = s[:a] + '''                    <g mask="url('#maskSmall')" [innerHTML]="self.eclipticMinorTicks | safe"/><g *ngFor="let sign of signs" [attr.transform]="rotate(sign.boundary)"><path d="M0 -116.3 L0 -178.9" class="eclipticCircle"/></g>
           ''' + s[b:]
-              s = sub(s, '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '''<div id="ist-footer">
+              s = sub(s, '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '''<div id="ist-footer" lang="tr">
                 <div class="ist-date"><span>{{istDate}}</span><span>İSTANBUL UTC+3 · <span class="ist-clock"><span *ngFor="let digit of istClock.split('')" [class.ist-colon]="digit === ':'">{{digit}}</span></span></span><span>YILDIZ ZAMANI · <span class="ist-clock"><span *ngFor="let digit of istSidereal.split('')" [class.ist-colon]="digit === ':'">{{digit}}</span></span></span></div>
                 <div class="ist-details">
                 <div class="ist-data">GÜN DOĞUMU <span class="ist-short-time">{{istRise}}</span> · GÜN BATIMI <span class="ist-short-time">{{istSet}}</span></div>
@@ -294,12 +298,12 @@ jobs:
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          /* Istanbul V53: maximized dial, Turkish labels, original sun/moon size, twin comet markers, vector Earth, inward vector edge fade. */
+          /* Istanbul V54: maximized dial, Turkish labels, original sun/moon size, twin comet markers, vector Earth, inward vector edge fade. */
           .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
           #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
           #svg-wrapper > svg { display:block; width:100%; height:100%; min-width:0; min-height:0; margin:0; shape-rendering:geometricPrecision; text-rendering:geometricPrecision; }
-          #svg-wrapper > .svg-overlay { position:absolute; inset:0; }
+          #svg-wrapper > .svg-overlay { position:absolute; top:0; right:0; bottom:0; left:0; }
           #time, #globe-host, #symbols, #unequalHourLabels { filter:none; }
           #globe-host { display:none !important; }
           .ist-sign { font-size:44px; font-weight:600; fill:#C5A987 !important; }
@@ -332,7 +336,7 @@ jobs:
           ''', encoding='utf-8')
 
           p = Path('src/styles.scss')
-          p.write_text("@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&display=swap');\n" + p.read_text(encoding='utf-8') + '\nhtml,body {background:#FFFFFF !important;}\n', encoding='utf-8')
+          p.write_text(p.read_text(encoding='utf-8') + '\nhtml,body {background:#FFFFFF !important;}\n', encoding='utf-8')
 
           p=Path('src/app/app.component.html')
           t=p.read_text(encoding='utf-8')
@@ -410,7 +414,7 @@ jobs:
 
           ''',encoding='utf-8')
           p=Path('src/styles.scss')
-          p.write_text(p.read_text(encoding='utf-8')+'\nhtml {overflow:auto !important;} body {height:auto;min-height:100vh;}\n',encoding='utf-8')
+          p.write_text(p.read_text(encoding='utf-8')+'\nhtml {overflow:auto !important; -webkit-text-size-adjust:100%; text-size-adjust:100%;} body {height:auto;min-height:100vh;position:relative;}\n',encoding='utf-8')
           PYTHON_PATCH
 
       - uses: actions/setup-node@v4
@@ -427,6 +431,17 @@ jobs:
           mkdir -p node_modules/astronomy-engine
           tar -xzf "$ae_tmp/astronomy-engine-2.1.19.tgz" -C node_modules/astronomy-engine --strip-components=1
           rm -rf "$ae_tmp"
+          font_tmp=$(mktemp -d)
+          npm pack @fontsource/cinzel@5.2.6 --pack-destination "$font_tmp" --silent
+          tar -xzf "$font_tmp/fontsource-cinzel-5.2.6.tgz" -C "$font_tmp"
+          mkdir -p src/assets/cinzel/files
+          cp "$font_tmp/package/files/"*.woff2 src/assets/cinzel/files/
+          cp "$font_tmp/package/files/"*.woff src/assets/cinzel/files/ 2>/dev/null || true
+          for weight in 400 500 600 700; do
+            sed 's|./files/|./cinzel/files/|g' "$font_tmp/package/$weight.css" >> src/assets/fonts.css
+          done
+          cp "$font_tmp/package/LICENSE" src/assets/cinzel/LICENSE.txt
+          rm -rf "$font_tmp"
           npx ng build --configuration production --localize=false --base-href /
           cat > dist/prague-clock/swift-tuttle.js <<'SWIFT_JS'
           (() => {
@@ -478,7 +493,7 @@ jobs:
           }
 
           function start() {
-            const wrapper=document.getElementById('svg-wrapper'), base=wrapper?.querySelector('svg:not(.svg-overlay)'), overlay=wrapper?.querySelector('svg.svg-overlay'), footer=document.getElementById('ist-footer');
+            const wrapper=document.getElementById('svg-wrapper'), base=wrapper&&wrapper.querySelector('svg:not(.svg-overlay)'), overlay=wrapper&&wrapper.querySelector('svg.svg-overlay'), footer=document.getElementById('ist-footer');
             if(!base || !overlay || !footer || overlay.querySelectorAll('#symbols > g').length!==13){setTimeout(start,120);return;}
             if(document.getElementById('ist-comets'))return;
             ensureSunPaint(overlay);
@@ -486,7 +501,7 @@ jobs:
             ensureVectorEarth(overlay);
             const mk=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
             const svg=mk('svg',{id:'ist-comets',viewBox:'-300 -300 600 600','aria-hidden':'true'},wrapper);
-            Object.assign(svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'7',overflow:'visible'});
+            Object.assign(svg.style,{position:'absolute',top:'0',right:'0',bottom:'0',left:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'7',overflow:'visible'});
             const defs=mk('defs',{},svg);
             function gradient(tag,id,attrs,stops){const g=mk(tag,{id,...attrs},defs);for(const [o,c,a] of stops)mk('stop',{offset:o,'stop-color':c,'stop-opacity':a},g);return g;}
             // Blue ion comet: long, narrow, gently tapered vector filaments.
@@ -507,8 +522,17 @@ jobs:
             const letters=chars.map((c,i)=>{const e=mk('g',{id:i===anchor?'ist-minute-o':`ist-name-${i}`,'data-char':c},names);mk('title',{},e).textContent=c;const g=glyphs[c];if(g)mk('path',{d:g.d,transform:`translate(${g.x*nameScale} ${g.y*nameScale}) scale(${g.k*nameScale} ${-g.k*nameScale})`},e);return e;});
             let offsets=[];
             function measureNames(){const widths=chars.map(c=>(c===' '?4.5:glyphs[c].w)*nameScale);let x=0;const centers=widths.map(w=>{const c=x+w/2;x+=w;return c;});offsets=centers.map(c=>c-centers[anchor]);}
-            function layout(){const h=window.innerHeight,w=document.documentElement.clientWidth;wrapper.style.setProperty('--ist-dial-size',Math.max(80,Math.floor(Math.min(w,h-footer.getBoundingClientRect().height-4)))+'px');}
-            const ro=new ResizeObserver(layout);ro.observe(footer);window.addEventListener('resize',layout);layout();
+            const zooming=()=>window.visualViewport && Math.abs(window.visualViewport.scale-1)>.015;
+            let lastSize=0, lastW=0, lastH=0;
+            function layout(){
+              if(zooming())return;
+              const h=document.documentElement.clientHeight,w=document.documentElement.clientWidth;
+              const size=Math.max(80,Math.floor(Math.min(w,h-footer.offsetHeight-4)));
+              if(size!==lastSize){wrapper.style.setProperty('--ist-dial-size',size+'px');lastSize=size;}
+              lastW=w;lastH=h;
+            }
+            if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(layout);ro.observe(footer);}
+            window.addEventListener('resize',layout);if(window.visualViewport)window.visualViewport.addEventListener('resize',layout);layout();
             function moonArm(){const arm=overlay.querySelector('#ist-moon-arm'),moon=overlay.querySelector('#moonSunlit');if(!arm||!moon)return;const a=arm.getScreenCTM(),m=moon.getScreenCTM();if(!a||!m)return;const p=new DOMPoint(0,0).matrixTransform(m).matrixTransform(a.inverse());const r=Math.hypot(p.x,p.y);if(r<1)return;const localRadius=12*Math.hypot(m.a,m.b)/Math.hypot(a.a,a.b);const k=Math.max(0,(r-localRadius+.4)/r);arm.setAttribute('x2',p.x*k);arm.setAttribute('y2',p.y*k);arm.dataset.centerError=String(Math.abs(p.x*(p.y*k)-p.y*(p.x*k)));}
             function fitLabels(){
               const numbers=Array.from(base.querySelectorAll('#unequalHourLabels text'));
@@ -523,7 +547,7 @@ jobs:
               }
             }
             document.fonts.ready.then(()=>{measureNames();layout();fitLabels();});
-            window.addEventListener('resize',()=>{clearTimeout(window.istLabelTimer);window.istLabelTimer=setTimeout(fitLabels,250);});
+            window.addEventListener('resize',()=>{if(zooming())return;clearTimeout(window.istLabelTimer);window.istLabelTimer=setTimeout(()=>{if(!zooming())fitLabels();},250);});
             measureNames();
             function frame(){requestAnimationFrame(frame);if(document.hidden)return;const p=timeParts(new Date()), a=p.minute*TAU/60;comet.setAttribute('transform',`rotate(${p.second*6})`);const direction=Math.cos(a)>=0?1:-1;
               letters.forEach((e,i)=>{const t=a+direction*offsets[i]/radius;let rot=t*180/Math.PI+(direction<0?180:0);e.setAttribute('transform',`translate(${radius*Math.sin(t)} ${-radius*Math.cos(t)}) rotate(${rot})`);});
@@ -542,8 +566,19 @@ jobs:
           p.write_text(s.replace('</body>', '<script src="swift-tuttle.js" defer></script></body>',1),encoding='utf-8')
           ADD_SCRIPT
           cp LICENSE.md dist/prague-clock/LICENSE.md
-          find node_modules/astronomy-engine -maxdepth 1 -iname 'license*' -exec cp {} dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt \;
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V53: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; exact temporal-hour curves on the original dial radius; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet; inward vector edge fade without a frame; reduced name glyphs.' > dist/prague-clock/MODIFICATIONS.txt
+          python3 - <<'AE_LICENSE'
+          from pathlib import Path
+          p=Path('node_modules/astronomy-engine'); out=Path('dist/prague-clock/ASTRONOMY-ENGINE-LICENSE.txt')
+          candidates=list(p.glob('[Ll][Ii][Cc][Ee][Nn][Ss][Ee]*'))
+          if candidates: out.write_bytes(candidates[0].read_bytes())
+          else:
+              text=(p/'astronomy.js').read_text(encoding='utf-8')
+              start=text.index('Permission is hereby granted'); end=text.index('SOFTWARE.',start)+len('SOFTWARE.')
+              copyright=text.rfind('Copyright',0,start)
+              assert copyright>=0
+              out.write_text(text[copyright:end]+'\n',encoding='utf-8')
+          AE_LICENSE
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V54: Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; exact temporal-hour curves on the original dial radius; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet; inward vector edge fade without a frame; reduced name glyphs.' > dist/prague-clock/MODIFICATIONS.txt
           touch dist/prague-clock/.nojekyll
 
       - uses: actions/setup-node@v4
@@ -554,7 +589,7 @@ jobs:
         timeout-minutes: 18
         run: |
           python3 -m http.server 8765 --directory "$PWD/dist/prague-clock" >/tmp/orloj-http.log 2>&1 &
-          mkdir -p /tmp/orloj-test /tmp/orloj-v53 && cd /tmp/orloj-test
+          mkdir -p /tmp/orloj-test /tmp/orloj-v54 && cd /tmp/orloj-test
           npm install --no-audit --no-fund playwright@1.51.1
           npx playwright install --with-deps chromium
           cat > test.cjs <<'JS'
@@ -580,7 +615,7 @@ jobs:
                 vectorEarth: !!document.getElementById('ist-vector-earth'),
                 body: document.body.innerText.slice(0, 1000)
               }))));
-              await p.screenshot({ path: '/tmp/orloj-v53/phone-initial.png', fullPage: true, timeout: 15000 });
+              await p.screenshot({ path: '/tmp/orloj-v54/phone-initial.png', fullPage: true, timeout: 15000 });
               await p.waitForFunction(() => document.querySelectorAll('#symbols > g').length === 13, null, { timeout: 20000 });
                             await p.waitForFunction(() => document.querySelector('#ist-comets')?.dataset.second !== undefined, null, {timeout:20000}).catch(async e => { console.error('Animation diagnostic:', await p.evaluate(() => ({symbols:!!document.getElementById('symbols'), canvas:!!document.getElementById('ist-comets'), scripts:Array.from(document.scripts).map(s=>s.src), wrapper:!!document.getElementById('svg-wrapper')}))); throw e; });
               assert.equal(await p.locator('#outerRingBackground,#outerRingTextPath,#outerCircle,#outerRingNumbers,.ring-gap,#innerCircle,#ist-dial-clip').count(),0);
@@ -674,7 +709,25 @@ jobs:
                   console.log('ASTRONOMY GEOMETRY',iso,zone,JSON.stringify(v));
                 }finally{await q.close();}
               }
+              for(const [iso,expectedZone] of [['2026-12-27T03:48:35Z','night'],['2026-12-27T03:48:46Z','twilight'],['2026-12-27T05:27:49Z','twilight'],['2026-12-27T05:28:00Z','day'],['2026-12-27T14:42:13Z','day'],['2026-12-27T14:42:24Z','twilight'],['2026-12-27T16:21:27Z','twilight'],['2026-12-27T16:21:38Z','night']]) {
+                const q=await b.newPage({viewport:{width:393,height:852},timezoneId:'UTC'});
+                try {
+                  await q.clock.setFixedTime(new Date(iso));await q.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
+                  await q.waitForFunction(()=>document.querySelector('#ist-comets')?.dataset.second!==undefined,null,{timeout:20000});
+                  const zone=await q.evaluate(()=>{const sun=document.querySelector('#sunGroup'),pt=new DOMPoint(0,0).matrixTransform(sun.getScreenCTM());const inside=id=>{const e=document.querySelector(id),p=pt.matrixTransform(e.getScreenCTM().inverse());return Math.hypot(p.x-Number(e.getAttribute('cx')||0),p.y-Number(e.getAttribute('cy')||0))<Number(e.getAttribute('r'));};return inside('#darkArea')?'night':inside('#horizonArea')?'twilight':'day';});
+                  assert.equal(zone,expectedZone,iso);
+                }finally{await q.close();}
+              }
+              await p.waitForTimeout(20000);
               assert.equal(runtimeErrors.length,0,runtimeErrors.join('\n'));
+              const zoomPage=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:3});
+              try {
+                await zoomPage.goto('http://localhost:8765',{waitUntil:'load'});
+                await zoomPage.waitForFunction(()=>document.querySelector('#ist-comets')?.dataset.second!==undefined);
+                const width=()=>zoomPage.locator('#svg-wrapper').evaluate(e=>e.offsetWidth);
+                const initial=await width();const cdp=await zoomPage.context().newCDPSession(zoomPage);
+                for(const scale of [2,3,1]){await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:scale});await zoomPage.waitForTimeout(350);assert.ok(Math.abs(await width()-initial)<=2,'Pinch zoom must not resize dial layout');}
+              }finally{await zoomPage.close();}
               const minutePage=await b.newPage({viewport:{width:393,height:852},timezoneId:'America/New_York'});
               try {
                 await minutePage.clock.setFixedTime(new Date('2026-12-27T13:01:50Z'));
@@ -698,7 +751,7 @@ jobs:
                       return {footerBottom:f.bottom,viewportHeight:innerHeight,oRadius:Math.hypot(o.e,o.f),oAngle:(Math.atan2(o.e,-o.f)*180/Math.PI+360)%360,overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
                     });
                     assert.ok(info.footerBottom<=info.viewportHeight+2,JSON.stringify(info));assert.ok(Math.abs(info.oRadius-263)<.1);assert.ok(Math.abs(info.oAngle-(minute*6+1.5))<.1);assert.ok(!info.overflow,JSON.stringify(info));
-                    await q.screenshot({path:`/tmp/orloj-v53/${name}-${hour}.png`,fullPage:true,timeout:15000});
+                    await q.screenshot({path:`/tmp/orloj-v54/${name}-${hour}.png`,fullPage:true,timeout:15000});
                     console.log('GEOMETRY',name,hour,JSON.stringify(info));
                   } finally {await q.close();}
                 }
@@ -715,8 +768,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orloj-v53-preview
-          path: /tmp/orloj-v53/
+          name: orloj-v54-preview
+          path: /tmp/orloj-v54/
           if-no-files-found: ignore
 
       - uses: actions/upload-pages-artifact@v3
