@@ -348,7 +348,8 @@ jobs:
           #svg-wrapper.post-2018 .innerCircle { fill:#327E8D; }
           #svg-wrapper.post-2018 .baseCircle, #svg-wrapper.post-2018 .eclipticCircle, #svg-wrapper.post-2018 .eclipticDial, #svg-wrapper.post-2018 .unequalHourBorder, #svg-wrapper.post-2018 .leverRafieGolden { stroke:#D9B95E; }
           #svg-wrapper.post-2018 .handSymbol, #svg-wrapper.post-2018 .hourAngleStarSymbol { fill:#E9CE7D; }
-          #svg-wrapper .leverSymbol, #svg-wrapper .leverRafieSymbol { fill:#284F64; }
+          #svg-wrapper .leverSymbol, #svg-wrapper .leverRafieSymbol { fill:#575652 !important; }
+          #svg-wrapper #ist-moon-arm { stroke:#575652 !important; }
           #svg-wrapper .ist-sign { fill:#E5CA81 !important; }
           #svg-wrapper .ist-oph { color:#E5CA81; }
           #time .timeText, #time .timeText tspan { fill:#FFECAE !important; stroke:none !important; stroke-width:0 !important; }
