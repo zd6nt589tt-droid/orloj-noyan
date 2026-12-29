@@ -131,16 +131,19 @@ jobs:
                 const a=AE.SunPosition(new Date(p.entry)).elon;
                 const b=AE.SunPosition(new Date(p.exit)).elon;
                 const mid=(a+((b-a+360)%360)/2)%360;
-                return {code,name:this.signNames[code],glyph:this.signGlyphs[code],angle:this.istEclipticAngle(mid),boundary:this.istEclipticAngle(a)};
+                return {code,name:this.istEnglish?this.istEnglishNames[code]:this.signNames[code],glyph:this.signGlyphs[code],angle:this.istEclipticAngle(mid),boundary:this.istEclipticAngle(a)};
               }).filter(p=>!!p);
               this.signYear=year;
             }
-            private displayDateFormat = new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric'});
+            readonly istEnglish = (() => { try { const v=localStorage.getItem('orloj-language'); if(v==='tr'||v==='en') return v==='en'; } catch(e) {} return !/^tr(?:-|$)/i.test(navigator.language); })();
+            readonly istLanguage = this.istEnglish ? 'en' : 'tr';
+            readonly istEnglishNames: {[key:string]:string} = {Ari:'Aries',Tau:'Taurus',Gem:'Gemini',Cnc:'Cancer',Leo:'Leo',Vir:'Virgo',Lib:'Libra',Sco:'Scorpius',Oph:'Ophiuchus',Sgr:'Sagittarius',Cap:'Capricornus',Aqr:'Aquarius',Psc:'Pisces'};
+            private displayDateFormat = new Intl.DateTimeFormat(this.istEnglish?'en-GB':'tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric'});
             private displayClockFormat = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
             private updateDisplayTime(): void {
               const now=new Date();
               this.istClock=this.displayClockFormat.format(now);
-              this.istDate=this.displayDateFormat.format(now).toLocaleUpperCase('tr-TR');
+              this.istDate=this.displayDateFormat.format(now).toLocaleUpperCase(this.istEnglish?'en-GB':'tr-TR');
               this.updateExactSky(now);
               const ms=now.getTime();
               const local=new Date(ms+10800000);
@@ -169,7 +172,7 @@ jobs:
                 while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(this.constellationAt(mid)===code)lo=mid;else hi=mid;}
                 this.solarExit=hi;
               }
-              this.istSolar='GÜNEŞ '+(this.signNames[code]||code).toLocaleUpperCase('tr-TR')+' BURCUNDA · '+((ms-this.solarEntry)/86400000).toFixed(2)+' / '+((this.solarExit-this.solarEntry)/86400000).toFixed(2)+' GÜN';
+              this.istSolar=(this.istEnglish?'SUN IN '+(this.istEnglishNames[code]||code).toUpperCase()+' · ':'GÜNEŞ '+(this.signNames[code]||code).toLocaleUpperCase('tr-TR')+' BURCUNDA · ')+((ms-this.solarEntry)/86400000).toFixed(2)+' / '+((this.solarExit-this.solarEntry)/86400000).toFixed(2)+(this.istEnglish?' DAYS':' GÜN');
             }''')
               s = sub(s, '          this.setNow();\n          this.timeCheck = setTimeout(timeStep, 59999 - Date.now() % 60000);', '          this.updateDisplayTime();\n          this.setNow();')
               s = sub(s, '        timeStep();', '        timeStep();\n        this.timeCheck = setInterval(timeStep, 250);')
@@ -240,10 +243,10 @@ jobs:
               s = s.replace('dx="8" dy="8"', 'dx="2" dy="2"').replace('dx="15" dy="15"', 'dx="3" dy="3"').replace('stdDeviation="4"', 'stdDeviation="1.2"').replace('stdDeviation="3"', 'stdDeviation="1.2"').replace('slope="0.85"','slope="0.35"').replace('slope="0.55"','slope="0.25"')
               s = s.replace('#4A374F','#B97832').replace('#A92237','#DB9C46').replace('#C81B2F','#EAB45F')
               # Turkish event labels in the original positions.
-              s = sub(s, '<tspan [style.font-size]="self.riseSetFontSize">ɐɑɒɓɔ</tspan><!-- ORTUS -->', '<tspan [style.font-size]="self.riseSetFontSize" class="ist-event-label">GÜN DOĞUMU</tspan><!-- ORTUS -->')
-              s = sub(s, '<tspan dy="1" [style.font-size]="dawnDuskFontSize">ɜɝɞɟɠɡ</tspan><!-- AURORA -->', '<tspan dy="1" [style.font-size]="dawnDuskFontSize" class="ist-event-label">ŞAFAK</tspan><!-- AURORA -->')
-              s = sub(s, '<tspan [style.font-size]="self.riseSetFontSize">ɕɖɗɘəɚɛ</tspan><!-- OCCASUS -->', '<tspan [style.font-size]="self.riseSetFontSize" class="ist-event-label">GÜN BATIMI</tspan><!-- OCCASUS -->')
-              s = sub(s, '<tspan dy="1" [style.font-size]="dawnDuskFontSize">ɢɣɤɥɦɧɨɩɪɫɬ</tspan><!-- CREPUSCULUM -->', '<tspan dy="1" [style.font-size]="dawnDuskFontSize" class="ist-event-label">ALACAKARANLIK</tspan><!-- CREPUSCULUM -->')
+              s = sub(s, '<tspan [style.font-size]="self.riseSetFontSize">ɐɑɒɓɔ</tspan><!-- ORTUS -->', '<tspan [style.font-size]="self.riseSetFontSize" class="ist-event-label">{{istEnglish ? \'SUNRISE\' : \'GÜN DOĞUMU\'}}</tspan><!-- ORTUS -->')
+              s = sub(s, '<tspan dy="1" [style.font-size]="dawnDuskFontSize">ɜɝɞɟɠɡ</tspan><!-- AURORA -->', '<tspan dy="1" [style.font-size]="dawnDuskFontSize" class="ist-event-label">{{istEnglish ? \'DAWN\' : \'ŞAFAK\'}}</tspan><!-- AURORA -->')
+              s = sub(s, '<tspan [style.font-size]="self.riseSetFontSize">ɕɖɗɘəɚɛ</tspan><!-- OCCASUS -->', '<tspan [style.font-size]="self.riseSetFontSize" class="ist-event-label">{{istEnglish ? \'SUNSET\' : \'GÜN BATIMI\'}}</tspan><!-- OCCASUS -->')
+              s = sub(s, '<tspan dy="1" [style.font-size]="dawnDuskFontSize">ɢɣɤɥɦɧɨɩɪɫɬ</tspan><!-- CREPUSCULUM -->', '<tspan dy="1" [style.font-size]="dawnDuskFontSize" class="ist-event-label">{{istEnglish ? \'TWILIGHT\' : \'ALACAKARANLIK\'}}</tspan><!-- CREPUSCULUM -->')
               # Replace zodiac symbols with 13-sign Turkish set.
               a = s.index('                  <g *ngIf="!self.southern" id="symbols"')
               b = s.index('                </g>\n              </g>\n            </g>\n            <circle cx="0"', a)
@@ -259,10 +262,10 @@ jobs:
               b = s.index('                  </g>', a)
               s = s[:a] + '''                    <g mask="url('#maskSmall')" id="ist-exact-ticks"><g *ngFor="let angle of istTicks" [attr.transform]="rotate(angle)"><path d="M0 -161 L0 -178.9" class="eclipticDial"/></g></g><g *ngFor="let sign of signs" [attr.transform]="rotate(sign.boundary)"><path d="M0 -116.3 L0 -178.9" class="eclipticCircle"/></g>
           ''' + s[b:]
-              s = sub(s, '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '''<div id="ist-footer" lang="tr">
-                <div class="ist-date"><span>{{istDate}}</span><span>İSTANBUL UTC+3 · <span class="ist-clock"><span *ngFor="let digit of istClock.split('')" [class.ist-colon]="digit === ':'">{{digit}}</span></span></span><span>YILDIZ ZAMANI · <span class="ist-clock"><span *ngFor="let digit of istSidereal.split('')" [class.ist-colon]="digit === ':'">{{digit}}</span></span></span></div>
+              s = sub(s, '<div i18n id="graphics-credit">Original SVG clock graphics by Jan Tošovský</div>', '''<div id="ist-footer" [attr.lang]="istLanguage">
+                <div class="ist-date"><span>{{istDate}}</span><span>{{istEnglish ? 'ISTANBUL' : 'İSTANBUL'}} UTC+3 · <span class="ist-clock"><span *ngFor="let digit of istClock.split('')" [class.ist-colon]="digit === ':'">{{digit}}</span></span></span><span>{{istEnglish ? 'SIDEREAL TIME' : 'YILDIZ ZAMANI'}} · <span class="ist-clock"><span *ngFor="let digit of istSidereal.split('')" [class.ist-colon]="digit === ':'">{{digit}}</span></span></span></div>
                 <div class="ist-details">
-                <div class="ist-data">GÜN DOĞUMU <span class="ist-short-time">{{istRise}}</span> · GÜN BATIMI <span class="ist-short-time">{{istSet}}</span></div>
+                <div class="ist-data">{{istEnglish ? 'SUNRISE' : 'GÜN DOĞUMU'}} <span class="ist-short-time">{{istRise}}</span> · {{istEnglish ? 'SUNSET' : 'GÜN BATIMI'}} <span class="ist-short-time">{{istSet}}</span></div>
                 <div class="ist-data ist-solar">{{istSolar}}</div>
                 </div>
                 <div class="ist-credit">Jan Tošovský · Kerry Shetline · CC BY 3.0 · MIT · Astronomy Engine (MIT) · Natural Earth · Cinzel</div>
@@ -588,6 +591,10 @@ jobs:
           cat > dist/prague-clock/orloj-info.css <<'ORLOJ_INFO_CSS'
           #ist-info-nav {position:fixed; z-index:20; pointer-events:none; inset:0; font:400 14px/1.25 Georgia,serif; color:#453B2B;}
           #ist-info-nav button {position:absolute; pointer-events:auto; border:0; background:transparent; color:inherit; font:inherit; text-transform:none; font-variant:normal; padding:8px 4px; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;}
+          #ist-language {position:fixed; top:8px; right:12px; z-index:21; color:#453B2B; font:400 14px/1.25 Cinzel,Georgia,serif; display:flex; align-items:center; gap:4px;}
+          #ist-language button {border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:7px 4px;}
+          #ist-language button[aria-pressed="true"] {text-decoration:underline; text-underline-offset:3px;}
+          #ist-language button:focus-visible {outline:2px solid #AD8D43;}
           #ist-info-nav button:focus-visible, #ist-info-overlay button:focus-visible {outline:2px solid #AD8D43; outline-offset:2px;}
           #ist-info-overlay[hidden] {display:none !important;}
           #ist-info-overlay {position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.83); padding:16px; box-sizing:border-box; color:#453B2B;}
@@ -612,25 +619,44 @@ jobs:
             <li><strong>Güneş’in yıllık hareketi:</strong> Kısa çizgiler ekliptik boylamında 6° aralıkları, uzun çizgiler ise takımyıldızları arasındaki geçiş sınırlarını gösterir.</li>
             <li><strong>Dünya gösterimi:</strong> Kadranın merkezindeki Dünya, gerçek coğrafi verilerle İstanbul merkezli bir perspektifte çizilmiştir.</li>
             </ul>`;
-            const questions = `<p>Orijinal Prag Astronomik Saati’nde bulunmayan iki gösterge daha ekledik.</p><p><strong>Dakikaları hangi gösterge gösteriyor?</strong></p><p><strong>Mavi kuyruklu yıldızın görevi nedir?</strong></p><p><em>İpucu: Saatin hareketlerini bir süre gözlemleyin.</em></p>`;
+            const questions = `<p><strong>Dakikanın tam olarak nereden okunduğunu bulabilir misiniz?</strong></p><p><strong>Mavi kuyruklu yıldızın görevi nedir?</strong></p>`;
+            const differencesEN = `<p>Inspired by the Prague Astronomical Clock (Orloj), this clock was developed using open-source code and modern astronomical calculations.</p><ul>
+            <li><strong>Geographic location:</strong> The sky geometry is adapted to Istanbul’s latitude.</li>
+            <li><strong>13 actual constellations:</strong> Instead of the traditional twelve equal zodiac signs, the dial shows thirteen constellations, including Ophiuchus, according to their boundaries along the ecliptic.</li>
+            <li><strong>Modern astronomical calculations:</strong> The positions of the Sun and Moon on the dial are calculated using modern astronomical models.</li>
+            <li><strong>Lunar orbital inclination:</strong> The Moon is not restricted to the ecliptic line; its actual orbital motion can take it inside or outside that line.</li>
+            <li><strong>Lunar parallax and phase:</strong> The Moon’s apparent position and illuminated face are calculated for an observer in Istanbul.</li>
+            <li><strong>Annual motion of the Sun:</strong> Short marks indicate 6° intervals of ecliptic longitude; long marks indicate transitions between constellations.</li>
+            <li><strong>Earth:</strong> The Earth at the centre of the dial is drawn using real geographic data from an Istanbul-centred perspective.</li></ul>`;
+            const questionsEN = `<p><strong>Can you find exactly where to read the minutes?</strong></p><p><strong>What is the purpose of the blue comet?</strong></p>`;
             function start() {
               const footer = document.getElementById('ist-footer');
               if (!footer) {setTimeout(start, 100); return;}
               if (document.getElementById('ist-info-nav')) return;
+              const en=footer.lang==='en';
+              document.documentElement.lang=en?'en':'tr';
+              const titles=en?['Differences from the Orloj','Two little questions']:['Orloj’dan farkları','İki küçük soru'];
+              const selector=document.createElement('nav');
+              selector.id='ist-language'; selector.setAttribute('aria-label',en?'Language':'Dil');
+              selector.innerHTML='<button type="button" lang="tr" aria-label="Türkçe">TR</button><span aria-hidden="true">|</span><button type="button" lang="en" aria-label="English">EN</button>';
+              Array.from(selector.querySelectorAll('button')).forEach((button,i)=>{const lang=i?'en':'tr';button.setAttribute('aria-pressed',String(lang===footer.lang));button.addEventListener('click',()=>{try{localStorage.setItem('orloj-language',lang);}catch(e){return;}if(lang!==footer.lang)location.reload();});});
+              document.body.appendChild(selector);
               const nav = document.createElement('nav');
-              nav.id = 'ist-info-nav'; nav.lang = 'tr'; nav.setAttribute('aria-label','Saat hakkında');
+              nav.id = 'ist-info-nav'; nav.lang = footer.lang; nav.setAttribute('aria-label',en?'About the clock':'Saat hakkında');
               nav.innerHTML = '<button type="button" aria-haspopup="dialog">Orloj’dan farkları</button><button type="button" aria-haspopup="dialog">İki küçük soru</button>';
               const overlay = document.createElement('div');
-              overlay.id = 'ist-info-overlay'; overlay.hidden = true; overlay.lang = 'tr';
+              overlay.id = 'ist-info-overlay'; overlay.hidden = true; overlay.lang = footer.lang;
               overlay.innerHTML = '<section id="ist-info-panel" role="dialog" aria-modal="true" aria-labelledby="ist-info-title"><button id="ist-info-close" type="button" aria-label="Kapat">×</button><h2 id="ist-info-title"></h2><div id="ist-info-content"></div></section>';
               document.body.appendChild(nav); document.body.appendChild(overlay);
               const buttons = Array.from(nav.querySelectorAll('button'));
+              buttons.forEach((button,i)=>button.textContent=titles[i]);
               const close = overlay.querySelector('button');
+              close.setAttribute('aria-label',en?'Close':'Kapat');
               let opener = null;
               function place() {
                 if (window.visualViewport && Math.abs(window.visualViewport.scale-1)>.015) return;
                 const r = footer.getBoundingClientRect(), w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
-                nav.style.fontSize = getComputedStyle(footer).fontSize;
+                nav.style.fontSize = getComputedStyle(footer).fontSize; selector.style.fontSize=nav.style.fontSize;
                 const a = buttons[0].offsetWidth, b = buttons[1].offsetWidth, bh = buttons[0].offsetHeight;
                 const side = r.left >= a+24 && w-r.right >= b+24;
                 // No modification to the footer or dial: all links are outside normal layout.
@@ -641,8 +667,8 @@ jobs:
               }
               function open(i) {
                 opener=buttons[i];
-                overlay.querySelector('h2').textContent=i===0?'Orloj’dan farkları':'İki küçük soru';
-                overlay.querySelector('#ist-info-content').innerHTML=i===0?differences:questions;
+                overlay.querySelector('h2').textContent=titles[i];
+                overlay.querySelector('#ist-info-content').innerHTML=en?(i===0?differencesEN:questionsEN):(i===0?differences:questions);
                 overlay.hidden=false; nav.style.visibility='hidden'; overlay.querySelector('section').scrollTop=0; close.focus();
               }
               function dismiss() {overlay.hidden=true; nav.style.visibility=''; if(opener)opener.focus();}
@@ -920,7 +946,7 @@ jobs:
           (async () => {
             const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
             try {
-              const p = await b.newPage({ viewport: { width: 393, height: 852 }, timezoneId: 'America/New_York' });
+              const p = await b.newPage({locale:'tr-TR', viewport: { width: 393, height: 852 }, timezoneId: 'America/New_York' });
               const runtimeErrors=[];
               p.on('pageerror', e => {runtimeErrors.push(e.message); console.log('PAGE ERROR:', e.stack || e.message);});
               p.on('console', m => { if(m.type()==='error' && /RangeError|TypeError/.test(m.text())) runtimeErrors.push(m.text()); if (m.type() === 'error' || m.type() === 'warning') console.log('BROWSER:', m.type(), m.text()); });
@@ -992,7 +1018,7 @@ jobs:
               assert.equal(await p.locator('#time .timeText').first().evaluate(e=>getComputedStyle(e).fill),'rgb(255, 236, 174)');
               assert.ok(await p.locator('#time .timeText, #time .timeText tspan').evaluateAll(nodes=>nodes.every(e=>getComputedStyle(e).stroke==='none')),'Roman numerals must have no outline');
               for(const [hour,minute,expectedZone] of [[6,40,'night'],[7,10,'twilight'],[8,25,'twilight'],[8,31,'day'],[17,39,'day'],[17,46,'twilight'],[19,18,'twilight'],[19,26,'night']]) {
-                const q=await b.newPage({viewport:{width:393,height:852},timezoneId:'Europe/Istanbul'});
+                const q=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},timezoneId:'Europe/Istanbul'});
                 try {
                   await q.clock.setFixedTime(new Date(Date.UTC(2026,11,27,hour-3,minute,0)));
                   await q.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
@@ -1011,7 +1037,7 @@ jobs:
                 } finally {await q.close();}
               }
               for(const [iso,zone] of [['2026-12-27T14:42:00Z','America/New_York'],['2026-06-21T17:40:00Z','Asia/Tokyo'],['2026-03-20T09:00:00Z','UTC'],['2026-09-23T03:00:00Z','Europe/Istanbul']]) {
-                const q=await b.newPage({viewport:{width:393,height:852},timezoneId:zone});
+                const q=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},timezoneId:zone});
                 try {
                   await q.clock.setFixedTime(new Date(iso));
                   await q.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
@@ -1032,7 +1058,7 @@ jobs:
                 }finally{await q.close();}
               }
               for(const [iso,expectedZone] of [['2026-12-27T03:48:35Z','night'],['2026-12-27T03:48:46Z','twilight'],['2026-12-27T05:27:49Z','twilight'],['2026-12-27T05:28:00Z','day'],['2026-12-27T14:42:13Z','day'],['2026-12-27T14:42:24Z','twilight'],['2026-12-27T16:21:27Z','twilight'],['2026-12-27T16:21:38Z','night']]) {
-                const q=await b.newPage({viewport:{width:393,height:852},timezoneId:'UTC'});
+                const q=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},timezoneId:'UTC'});
                 try {
                   await q.clock.setFixedTime(new Date(iso));await q.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
                   await q.waitForFunction(()=>document.querySelector('#ist-comets')?.dataset.second!==undefined,null,{timeout:20000});
@@ -1043,7 +1069,7 @@ jobs:
               // Independent Swiss Ephemeris/Moshier fixtures, topocentric apparent equatorial coordinates.
               const references = [{"iso":"2026-12-27T14:42:19Z","lst":345.6581208857111,"sun":[100.88085487476518,-38.14325689451111],"moon":[-61.64772816053469,192.34665040221807]},{"iso":"2026-06-21T09:00:00Z","lst":73.55654908500247,"sun":[-70.79247328086669,-239.45605441393414],"moon":[-161.69422998029327,30.037593746603413]},{"iso":"2026-03-20T09:00:00Z","lst":341.890948216148,"sun":[-50.26741087859402,-155.71892572826982],"moon":[-104.8317647226885,-161.408860013539]},{"iso":"2026-09-23T03:00:00Z","lst":75.96127855476358,"sun":[-158.7991319978532,40.033223579357276],"moon":[108.01821237619525,54.05461533728472]},{"iso":"2028-02-29T20:30:00Z","lst":135.66083448114958,"sun":[64.3423689157277,128.47081454186508],"moon":[201.12490410685552,76.83284048324758]}];
               for(const ref of references){
-                const q=await b.newPage({viewport:{width:393,height:852},timezoneId:'UTC'});
+                const q=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},timezoneId:'UTC'});
                 try{
                   await q.clock.setFixedTime(new Date(ref.iso));await q.goto('http://localhost:8765',{waitUntil:'load'});
                   await q.waitForFunction(()=>document.querySelector('#ist-comets')?.dataset.second!==undefined);
@@ -1056,7 +1082,7 @@ jobs:
               }
               await p.waitForTimeout(20000);
               assert.equal(runtimeErrors.length,0,runtimeErrors.join('\n'));
-              const zoomPage=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:3});
+              const zoomPage=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:3});
               try {
                 await zoomPage.goto('http://localhost:8765',{waitUntil:'load'});
                 await zoomPage.waitForFunction(()=>document.querySelector('#ist-comets')?.dataset.second!==undefined);
@@ -1064,7 +1090,7 @@ jobs:
                 const initial=await width();const cdp=await zoomPage.context().newCDPSession(zoomPage);
                 for(const scale of [2,3,1]){await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:scale});await zoomPage.waitForTimeout(350);assert.ok(Math.abs(await width()-initial)<=2,'Pinch zoom must not resize dial layout');}
               }finally{await zoomPage.close();}
-              const minutePage=await b.newPage({viewport:{width:393,height:852},timezoneId:'America/New_York'});
+              const minutePage=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},timezoneId:'America/New_York'});
               try {
                 await minutePage.clock.setFixedTime(new Date('2026-12-27T13:01:50Z'));
                 await minutePage.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
@@ -1074,7 +1100,7 @@ jobs:
               }finally{await minutePage.close();}
               for(const [name,width,height,dpr] of [['phone',393,852,3],['tablet',768,1024,2],['desktop',1920,1080,1],['tv4k',3840,2160,1]]) {
                 for(const hour of [0,6,12,18]) {
-                  const q=await b.newPage({viewport:{width,height},deviceScaleFactor:dpr,timezoneId:'Europe/Istanbul'});
+                  const q=await b.newPage({locale:'tr-TR',viewport:{width,height},deviceScaleFactor:dpr,timezoneId:'Europe/Istanbul'});
                   try {
                     const minute=hour*2.5; await q.clock.setFixedTime(new Date(Date.UTC(2026,11,27,hour-3,minute,15)));
                     await q.goto('http://localhost:8765',{waitUntil:'domcontentloaded'});
@@ -1107,6 +1133,21 @@ jobs:
                   } finally {await q.close();}
                 }
               }
+              const languagePage=await b.newPage({locale:'de-DE',viewport:{width:393,height:852}});
+              try {
+                await languagePage.goto('http://localhost:8765',{waitUntil:'load'});
+                await languagePage.waitForSelector('#ist-language button');
+                assert.equal(await languagePage.locator('#ist-footer').getAttribute('lang'),'en');
+                assert.match(await languagePage.locator('.ist-solar').innerText(),/SUN IN.*DAYS/);
+                assert.ok((await languagePage.locator('.ist-event-label').allTextContents()).includes('SUNRISE'));
+                await languagePage.locator('#ist-info-nav button').first().click();
+                assert.equal(await languagePage.locator('#ist-info-title').textContent(),'Differences from the Orloj');
+                await languagePage.locator('#ist-info-close').click();
+                await languagePage.locator('#ist-language button').first().click();
+                await languagePage.waitForFunction(()=>document.querySelector('#ist-footer')?.lang==='tr');
+                await languagePage.reload();
+                await languagePage.waitForFunction(()=>document.querySelector('#ist-footer')?.lang==='tr');
+              } finally {await languagePage.close();}
               console.log('PASS: title, zodiac count, original hand/star, Turkish footer and vector comet and minute names');
             } finally {
               await b.close();
