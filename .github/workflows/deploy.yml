@@ -585,6 +585,89 @@ jobs:
           assert '</body>' in s
           p.write_text(s.replace('</body>', '<script src="swift-tuttle.js" defer></script></body>',1),encoding='utf-8')
           ADD_SCRIPT
+          cat > dist/prague-clock/orloj-info.css <<'ORLOJ_INFO_CSS'
+          #ist-info-nav {position:fixed; z-index:20; pointer-events:none; inset:0; font:400 14px/1.25 Cinzel,Georgia,serif; color:#453B2B;}
+          #ist-info-nav button {position:absolute; pointer-events:auto; border:0; background:transparent; color:inherit; font:inherit; padding:8px 4px; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;}
+          #ist-info-nav button:focus-visible, #ist-info-overlay button:focus-visible {outline:2px solid #AD8D43; outline-offset:2px;}
+          #ist-info-overlay[hidden] {display:none !important;}
+          #ist-info-overlay {position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.83); padding:16px; box-sizing:border-box; color:#453B2B;}
+          #ist-info-panel {position:relative; box-sizing:border-box; width:100%; max-width:640px; max-height:88vh; overflow:auto; background:white; border:1px solid #d6cbbb; border-radius:6px; padding:24px; box-shadow:0 8px 35px rgba(0,0,0,.12); font:400 15px/1.55 Georgia,serif; text-align:left;}
+          #ist-info-panel h2 {font:600 19px/1.35 Cinzel,Georgia,serif; margin:0 28px 14px 0;}
+          #ist-info-panel p {margin:0 0 12px;}
+          #ist-info-panel ul {padding-left:20px; margin:0;}
+          #ist-info-panel li {margin:0 0 8px;}
+          #ist-info-close {position:absolute; top:9px; right:11px; border:0; background:transparent; font:28px/1 Georgia,serif; color:inherit; cursor:pointer; padding:6px;}
+          @media(max-width:600px) {#ist-info-panel {padding:20px; font-size:14px;} #ist-info-panel h2 {font-size:17px;}}
+          ORLOJ_INFO_CSS
+          cat > dist/prague-clock/orloj-info.js <<'ORLOJ_INFO_JS'
+          (() => {
+            'use strict';
+            const differences = `<p>Prag Astronomik Saati’nden (Orloj) ilham alınarak, açık kaynak kodları ve modern astronomik hesaplamalar kullanılarak geliştirilmiştir.</p>
+            <ul>
+            <li><strong>Coğrafi konum:</strong> Gökyüzü geometrisi İstanbul’un enlemine göre düzenlenmiştir.</li>
+            <li><strong>13 gerçek takımyıldızı:</strong> Geleneksel 12 eşit burç dilimi yerine, Yılancı da dahil 13 takımyıldızı, ekliptikle kesişen gerçek sınırlarına göre gösterilmektedir.</li>
+            <li><strong>Modern astronomik hesaplamalar:</strong> Güneş ve Ay’ın kadran üzerindeki konumları modern astronomik modellerle hesaplanmaktadır.</li>
+            <li><strong>Ay’ın yörünge eğimi:</strong> Ay göstergesi ekliptik çizgisine bağlı değildir; gerçek yörünge hareketine göre çizginin içine veya dışına geçebilir.</li>
+            <li><strong>Ay paralaksı ve evresi:</strong> Ay’ın görünen konumu ve aydınlık yüzü İstanbul’daki gözlemciye göre hesaplanmaktadır.</li>
+            <li><strong>Güneş’in yıllık hareketi:</strong> Kısa çizgiler ekliptik boylamında 6° aralıkları, uzun çizgiler ise takımyıldızları arasındaki geçiş sınırlarını gösterir.</li>
+            <li><strong>Dünya gösterimi:</strong> Kadranın merkezindeki Dünya, gerçek coğrafi verilerle İstanbul merkezli bir perspektifte çizilmiştir.</li>
+            </ul>`;
+            const questions = `<p>Orijinal Prag Astronomik Saati’nde bulunmayan iki gösterge daha ekledik.</p><p><strong>Dakikaları hangi gösterge gösteriyor?</strong></p><p><strong>Mavi kuyruklu yıldızın görevi nedir?</strong></p><p><em>İpucu: Saatin hareketlerini bir süre gözlemleyin.</em></p>`;
+            function start() {
+              const footer = document.getElementById('ist-footer');
+              if (!footer) {setTimeout(start, 100); return;}
+              if (document.getElementById('ist-info-nav')) return;
+              const nav = document.createElement('nav');
+              nav.id = 'ist-info-nav'; nav.lang = 'tr'; nav.setAttribute('aria-label','Saat hakkında');
+              nav.innerHTML = '<button type="button" aria-haspopup="dialog">ORLOJ’DAN FARKLARI</button><button type="button" aria-haspopup="dialog">İKİ KÜÇÜK SORU</button>';
+              const overlay = document.createElement('div');
+              overlay.id = 'ist-info-overlay'; overlay.hidden = true; overlay.lang = 'tr';
+              overlay.innerHTML = '<section id="ist-info-panel" role="dialog" aria-modal="true" aria-labelledby="ist-info-title"><button id="ist-info-close" type="button" aria-label="Kapat">×</button><h2 id="ist-info-title"></h2><div id="ist-info-content"></div></section>';
+              document.body.appendChild(nav); document.body.appendChild(overlay);
+              const buttons = Array.from(nav.querySelectorAll('button'));
+              const close = overlay.querySelector('button');
+              let opener = null;
+              function place() {
+                if (window.visualViewport && Math.abs(window.visualViewport.scale-1)>.015) return;
+                const r = footer.getBoundingClientRect(), w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
+                nav.style.fontSize = getComputedStyle(footer).fontSize;
+                const a = buttons[0].offsetWidth, b = buttons[1].offsetWidth, bh = buttons[0].offsetHeight;
+                const side = r.left >= a+24 && w-r.right >= b+24;
+                // No modification to the footer or dial: all links are outside normal layout.
+                const y = side ? Math.max(0,Math.min(h-bh,r.top+(r.height-bh)/2)) : (r.bottom+bh+4<=h ? Math.max(0,r.bottom+2) : 2);
+                buttons[0].style.left = (side ? r.left-a-16 : Math.max(8,(w-Math.min(w,Math.max(r.width,a+b+24)))/2))+'px';
+                buttons[1].style.left = (side ? r.right+16 : Math.min(w-b-8,(w+Math.min(w,Math.max(r.width,a+b+24)))/2-b))+'px';
+                buttons.forEach(button=>button.style.top=y+'px');
+              }
+              function open(i) {
+                opener=buttons[i];
+                overlay.querySelector('h2').textContent=i===0?'Orloj’dan farkları':'İki küçük soru';
+                overlay.querySelector('#ist-info-content').innerHTML=i===0?differences:questions;
+                overlay.hidden=false; nav.style.visibility='hidden'; overlay.querySelector('section').scrollTop=0; close.focus();
+              }
+              function dismiss() {overlay.hidden=true; nav.style.visibility=''; if(opener)opener.focus();}
+              buttons.forEach((button,i)=>button.addEventListener('click',()=>open(i)));
+              close.addEventListener('click',dismiss);
+              overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
+              document.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape'){e.preventDefault();dismiss();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
+              window.addEventListener('resize',place); window.addEventListener('scroll',place,{passive:true});
+              if(window.visualViewport)window.visualViewport.addEventListener('resize',place);
+              if(typeof ResizeObserver!=='undefined')new ResizeObserver(place).observe(footer);
+              if(document.fonts)document.fonts.ready.then(place);
+              place();
+            }
+            if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+          })();
+          ORLOJ_INFO_JS
+          python3 - <<'ORLOJ_INFO_INDEX'
+          from pathlib import Path
+          p=Path('dist/prague-clock/index.html')
+          s=p.read_text(encoding='utf-8')
+          assert '</head>' in s and '</body>' in s
+          s=s.replace('</head>', '<link rel="stylesheet" href="orloj-info.css"></head>', 1)
+          s=s.replace('</body>', '<script src="orloj-info.js" defer></script></body>', 1)
+          p.write_text(s,encoding='utf-8')
+          ORLOJ_INFO_INDEX
           cp LICENSE.md dist/prague-clock/LICENSE.md
           python3 - <<'AE_LICENSE'
           from pathlib import Path
@@ -1004,6 +1087,21 @@ jobs:
                       return {footerBottom:f.bottom,viewportHeight:innerHeight,oRadius:Math.hypot(o.e,o.f),oAngle:(Math.atan2(o.e,-o.f)*180/Math.PI+360)%360,overflow:document.documentElement.scrollWidth>innerWidth+1,minute:Math.floor(Number(c.dataset.minute||0)),svgWidth:svg.getBoundingClientRect().width};
                     });
                     assert.ok(info.footerBottom<=info.viewportHeight+2,JSON.stringify(info));assert.ok(Math.abs(info.oRadius-263)<.1);assert.ok(Math.abs(info.oAngle-(minute*6+1.5))<.1);assert.ok(!info.overflow,JSON.stringify(info));
+                    await q.waitForSelector('#ist-info-nav button', {state:'visible'});
+                    const originalDial=await q.locator('#svg-wrapper').boundingBox();
+                    const links=await q.locator('#ist-info-nav button').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
+                    assert.ok(links.every(r=>r.left>=0&&r.right<=width+1&&r.top>=0&&r.bottom<=height+1),JSON.stringify(links));
+                    assert.ok(links[0].right<=links[1].left,JSON.stringify(links));
+                    if(hour===0){
+                      for(let i=0;i<2;i++){
+                        await q.locator('#ist-info-nav button').nth(i).click();
+                        await q.locator('#ist-info-panel').waitFor({state:'visible'});
+                        assert.equal(await q.locator('#ist-info-title').textContent(),i===0?'Orloj’dan farkları':'İki küçük soru');
+                        await q.locator('#ist-info-close').click();
+                        await q.locator('#ist-info-panel').waitFor({state:'hidden'});
+                      }
+                      assert.deepEqual(await q.locator('#svg-wrapper').boundingBox(),originalDial);
+                    }
                     await q.screenshot({path:`/tmp/orloj-v56-1/${name}-${hour}.png`,fullPage:true,timeout:15000});
                     console.log('GEOMETRY',name,hour,JSON.stringify(info));
                   } finally {await q.close();}
@@ -1039,3 +1137,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+
+
