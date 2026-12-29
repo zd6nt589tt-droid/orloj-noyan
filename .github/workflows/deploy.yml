@@ -619,7 +619,7 @@ jobs:
               if (document.getElementById('ist-info-nav')) return;
               const nav = document.createElement('nav');
               nav.id = 'ist-info-nav'; nav.lang = 'tr'; nav.setAttribute('aria-label','Saat hakkında');
-              nav.innerHTML = '<button type="button" aria-haspopup="dialog">ORLOJ’DAN FARKLARI</button><button type="button" aria-haspopup="dialog">İKİ KÜÇÜK SORU</button>';
+              nav.innerHTML = '<button type="button" aria-haspopup="dialog">Orloj’dan farkları</button><button type="button" aria-haspopup="dialog">İki küçük soru</button>';
               const overlay = document.createElement('div');
               overlay.id = 'ist-info-overlay'; overlay.hidden = true; overlay.lang = 'tr';
               overlay.innerHTML = '<section id="ist-info-panel" role="dialog" aria-modal="true" aria-labelledby="ist-info-title"><button id="ist-info-close" type="button" aria-label="Kapat">×</button><h2 id="ist-info-title"></h2><div id="ist-info-content"></div></section>';
