@@ -279,7 +279,7 @@ jobs:
               s = sub(s, 'M2.0 -250.0V195.0', 'M2.0 -205.0V195.0')
               s = sub(s, 'V-250.0"/>', 'V-205.0"/>')
               hand = hand.replace('*ngIf="detailedMechanism" id="moon-hand"', 'id="moon-hand"')
-              hand = re.sub(r'(<g id="moon-hand"[^>]*>).*?(</g>)', r'\1<line id="ist-moon-arm" x1="0" y1="0" x2="0" y2="-161" stroke="#326678" stroke-width="3.4"/>\2', hand, count=1, flags=re.S)
+              hand = re.sub(r'(<g id="moon-hand"[^>]*>).*?(</g>)', r'\1<line id="ist-moon-arm" x1="0" y1="0" x2="0" y2="-161" stroke="#284F64" stroke-width="3.4"/>\2', hand, count=1, flags=re.S)
               s = s[:ha] + hand + s[hb:]
               # Modern Sun and Moon positions, no historical inner-wheel radial error.
               a = s.index('            <g id="sunGroup">')
@@ -294,7 +294,7 @@ jobs:
               s = s[:a] + s[b:]
               end = s.index('        </g>\n      </g>\n    </svg>', s.index('id="frontPart"'))
               moon = '''          <g id="ist-true-moon" [attr.transform]="istMoonTransform" [attr.data-altitude]="istMoonAltitude" [attr.data-illuminated]="istMoonFraction">
-                        <circle cx="0" cy="0" r="12" class="moonDark"/>
+                        <circle cx="0" cy="0" r="12" class="moonDark" style="fill:#30343B !important; fill-opacity:1 !important; opacity:1 !important;"/>
                         <path id="moonSunlit" [attr.d]="istMoonLightPath" [attr.transform]="istMoonLightTransform" class="moonSunlit"/>
                         <circle cx="0" cy="0" r="12" class="moonSphere"/>
                       </g>
