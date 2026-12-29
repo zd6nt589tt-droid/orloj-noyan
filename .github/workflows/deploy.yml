@@ -279,7 +279,7 @@ jobs:
               s = sub(s, 'M2.0 -250.0V195.0', 'M2.0 -205.0V195.0')
               s = sub(s, 'V-250.0"/>', 'V-205.0"/>')
               hand = hand.replace('*ngIf="detailedMechanism" id="moon-hand"', 'id="moon-hand"')
-              hand = re.sub(r'(<g id="moon-hand"[^>]*>).*?(</g>)', r'\1<line id="ist-moon-arm" x1="0" y1="0" x2="0" y2="-161" stroke="#284F64" stroke-width="3.4"/>\2', hand, count=1, flags=re.S)
+              hand = re.sub(r'(<g id="moon-hand"[^>]*>).*?(</g>)', r'\1<line id="ist-moon-arm" x1="0" y1="0" x2="0" y2="-161" stroke="#575652" stroke-width="3.4"/>\2', hand, count=1, flags=re.S)
               s = s[:ha] + hand + s[hb:]
               # Modern Sun and Moon positions, no historical inner-wheel radial error.
               a = s.index('            <g id="sunGroup">')
@@ -586,8 +586,8 @@ jobs:
           p.write_text(s.replace('</body>', '<script src="swift-tuttle.js" defer></script></body>',1),encoding='utf-8')
           ADD_SCRIPT
           cat > dist/prague-clock/orloj-info.css <<'ORLOJ_INFO_CSS'
-          #ist-info-nav {position:fixed; z-index:20; pointer-events:none; inset:0; font:400 14px/1.25 Cinzel,Georgia,serif; color:#453B2B;}
-          #ist-info-nav button {position:absolute; pointer-events:auto; border:0; background:transparent; color:inherit; font:inherit; padding:8px 4px; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;}
+          #ist-info-nav {position:fixed; z-index:20; pointer-events:none; inset:0; font:400 14px/1.25 Georgia,serif; color:#453B2B;}
+          #ist-info-nav button {position:absolute; pointer-events:auto; border:0; background:transparent; color:inherit; font:inherit; text-transform:none; font-variant:normal; padding:8px 4px; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;}
           #ist-info-nav button:focus-visible, #ist-info-overlay button:focus-visible {outline:2px solid #AD8D43; outline-offset:2px;}
           #ist-info-overlay[hidden] {display:none !important;}
           #ist-info-overlay {position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.83); padding:16px; box-sizing:border-box; color:#453B2B;}
