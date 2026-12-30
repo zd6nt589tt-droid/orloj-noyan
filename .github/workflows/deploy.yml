@@ -414,7 +414,7 @@ jobs:
           .wrapper, .wrapper.narrow, .wrapper.collapsed { gap:0; justify-content:center; height:auto; min-height:100vh; min-height:100dvh; overflow:visible; }
           #svg-wrapper { width:var(--ist-dial-size, min(100vw, 75vh)); height:var(--ist-dial-size, min(100vw, 75vh)); margin:0; transition:none; flex:none; }
           #svg-wrapper > svg { transition:none; }
-          .wrapper.ist-desktop-zoom { width:max(100vw, var(--ist-zoom-dial-size, 0px)); justify-content:flex-start; }
+          .wrapper.ist-desktop-zoom { width:max(100vw, var(--ist-zoom-dial-size, 0px)) !important; justify-content:flex-start; padding-bottom:56px; box-sizing:border-box; }
           #ist-footer { box-sizing:border-box; width:max-content; max-width:98vw; font:400 clamp(9px,1.0vw,14px)/1.25 Cinzel,Georgia,serif; padding:0 4px 4px; }
           #ist-footer .ist-date, #ist-footer .ist-data { font:inherit; text-transform:uppercase; letter-spacing:0; margin:0; }
           .ist-date { white-space:nowrap; }
@@ -551,6 +551,19 @@ jobs:
             overlay.dataset.armsStripped='1';
           }
 
+          function installFlagStar(overlay) {
+            const original=overlay.querySelector('#ecliptic_positive_hourAngleStar'), content=overlay.querySelector('g.content');
+            if(!original||!content)return ()=>{};
+            const ns='http://www.w3.org/2000/svg', star=document.createElementNS(ns,'polygon');
+            star.id='ist-white-flag-star';star.setAttribute('fill','#FFFFFF');star.setAttribute('stroke','none');star.style.setProperty('fill','#FFFFFF','important');star.style.pointerEvents='none';
+            const b=original.getBBox();const radius=Math.min(b.width,b.height)/2;
+            if(!(radius>0))return ()=>{};
+            original.style.setProperty('opacity','0','important');content.appendChild(star);
+            function update(){const m=original.getScreenCTM(),c=content.getScreenCTM();if(!m||!c)return;const t=c.inverse().multiply(m),p=new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(t),r=radius*Math.min(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));
+              const points=Array.from({length:10},(_,i)=>{const a=Math.PI+i*Math.PI/5,k=i%2?r*(3-Math.sqrt(5))/2:r;return `${p.x+k*Math.cos(a)},${p.y+k*Math.sin(a)}`;});star.setAttribute('points',points.join(' '));}
+            update();return update;
+          }
+
           function start() {
             const wrapper=document.getElementById('svg-wrapper'), base=wrapper&&wrapper.querySelector('svg:not(.svg-overlay)'), overlay=wrapper&&wrapper.querySelector('svg.svg-overlay'), footer=document.getElementById('ist-footer');
             if(!base || !overlay || !footer || overlay.querySelectorAll('#symbols > g').length!==13){setTimeout(start,120);return;}
@@ -560,6 +573,7 @@ jobs:
             ensureVectorEarth(overlay);
             ensureTurkeyFocus(overlay);
             stripMechanicalArms(overlay);
+            const updateFlagStar=installFlagStar(overlay);
             const mk=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
             const svg=mk('svg',{id:'ist-comets',viewBox:'-300 -300 600 600','aria-hidden':'true'},wrapper);
             Object.assign(svg.style,{position:'absolute',top:'0',right:'0',bottom:'0',left:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'7',overflow:'visible'});
@@ -587,21 +601,32 @@ jobs:
             let lastSize=0, lastW=0, lastH=0;
             const desktop=matchMedia('(hover: hover) and (pointer: fine)');
             const pageWrapper=wrapper.closest('.wrapper');
-            let baseDpr=window.devicePixelRatio||1, baseSize=0;
             function layout(){
               if(zooming())return;
               const h=document.documentElement.clientHeight,w=document.documentElement.clientWidth;
-              const ratio=(window.devicePixelRatio||1)/baseDpr;
-              const desktopZoom=desktop.matches && baseSize>0 && Math.abs(ratio-1)>.015;
-              const size=desktopZoom?baseSize:Math.max(80,Math.floor(Math.min(w,h-footer.offsetHeight-4)));
-              if(!desktopZoom)baseSize=size;
+              // Chromium outerWidth is in unzoomed window units; narrow emulated viewports may have a minimum outerWidth.
+              const outer=window.outerWidth||window.innerWidth;
+              const usable=desktop.matches && outer<=screen.width+32 && outer>0;
+              const ratio=usable?outer/Math.max(1,window.innerWidth):1;
+              const desktopZoom=usable && Math.abs(ratio-1)>.06;
+              let footerHeight=footer.offsetHeight;
+              if(desktopZoom){
+                const probe=footer.cloneNode(true);probe.removeAttribute('id');
+                // Measure the original footer at the unzoomed width, without altering the live footer.
+                probe.id='ist-footer';Object.assign(probe.style,{position:'absolute',visibility:'hidden',pointerEvents:'none',left:'0',top:'0',maxWidth:Math.floor(w*ratio*.98)+'px',fontSize:Math.max(9,Math.min(14,w*ratio*.01))+'px'});
+                footer.parentElement.appendChild(probe);footerHeight=probe.offsetHeight;probe.remove();
+              }
+              const size=Math.max(80,Math.floor(Math.min(w*(desktopZoom?ratio:1),h*(desktopZoom?ratio:1)-footerHeight-4)));
+              document.documentElement.classList.toggle('ist-desktop-zoom-active',desktopZoom);
               if(pageWrapper){pageWrapper.classList.toggle('ist-desktop-zoom',desktopZoom);pageWrapper.style.setProperty('--ist-zoom-dial-size',size+'px');}
               if(size!==lastSize){wrapper.style.setProperty('--ist-dial-size',size+'px');lastSize=size;}
               lastW=w;lastH=h;
             }
-            if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(layout);ro.observe(footer);}
-            window.addEventListener('resize',layout);if(window.visualViewport)window.visualViewport.addEventListener('resize',layout);layout();
-            function watchDpr(){const mq=matchMedia(`(resolution: ${window.devicePixelRatio||1}dppx)`);mq.addEventListener('change',()=>{layout();watchDpr();},{once:true});}watchDpr();
+            let layoutFrame=0;
+            function scheduleLayout(){cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(layout);}
+            if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(scheduleLayout);ro.observe(footer);}
+            window.addEventListener('resize',scheduleLayout);if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleLayout);layout();
+            function watchDpr(){const mq=matchMedia(`(resolution: ${window.devicePixelRatio||1}dppx)`);mq.addEventListener('change',()=>{scheduleLayout();watchDpr();},{once:true});}watchDpr();
             function moonArm(){const arm=overlay.querySelector('#ist-moon-arm'),moon=overlay.querySelector('#moonSunlit');if(!arm||!moon)return;const a=arm.getScreenCTM(),m=moon.getScreenCTM();if(!a||!m)return;const p=new DOMPoint(0,0).matrixTransform(m).matrixTransform(a.inverse());const r=Math.hypot(p.x,p.y);if(r<1)return;const localRadius=12*Math.hypot(m.a,m.b)/Math.hypot(a.a,a.b);const k=Math.max(0,(r-localRadius+.4)/r);arm.setAttribute('x2',p.x*k);arm.setAttribute('y2',p.y*k);arm.dataset.centerError=String(Math.abs(p.x*(p.y*k)-p.y*(p.x*k)));}
             function fitLabels(){
               const numbers=Array.from(base.querySelectorAll('#unequalHourLabels text'));
@@ -620,7 +645,7 @@ jobs:
             measureNames();
             function frame(){requestAnimationFrame(frame);if(document.hidden)return;const p=timeParts(new Date()), a=p.minute*TAU/60;comet.setAttribute('transform',`rotate(${p.second*6})`);const direction=Math.cos(a)>=0?1:-1;
               letters.forEach((e,i)=>{const t=a+direction*offsets[i]/radius;let rot=t*180/Math.PI+(direction<0?180:0);e.setAttribute('transform',`translate(${radius*Math.sin(t)} ${-radius*Math.cos(t)}) rotate(${rot})`);});
-              moonArm();svg.dataset.minute=String(p.minute);svg.dataset.second=String(p.second);
+              updateFlagStar();moonArm();svg.dataset.minute=String(p.minute);svg.dataset.second=String(p.second);
             }
             requestAnimationFrame(frame);
           }
@@ -636,6 +661,7 @@ jobs:
           ADD_SCRIPT
           cat > dist/prague-clock/orloj-info.css <<'ORLOJ_INFO_CSS'
           #ist-info-nav {position:fixed; z-index:20; pointer-events:none; inset:0; font:400 14px/1.25 Georgia,serif; color:#453B2B;}
+          html.ist-desktop-zoom-active #ist-info-nav {position:absolute; inset:0; }
           #ist-info-nav button {position:absolute; pointer-events:auto; border:0; background:transparent; color:inherit; font:inherit; text-transform:none; font-variant:normal; padding:8px 4px; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;}
           #ist-language {position:fixed; top:8px; right:12px; z-index:21; color:#453B2B; font:400 14px/1.25 Cinzel,Georgia,serif; display:flex; align-items:center; gap:4px;}
           #ist-language button {border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:7px 4px;}
@@ -700,6 +726,12 @@ jobs:
                 const r = footer.getBoundingClientRect(), w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
                 nav.style.fontSize = getComputedStyle(footer).fontSize; selector.style.fontSize=nav.style.fontSize;
                 const a = buttons[0].offsetWidth, b = buttons[1].offsetWidth, bh = buttons[0].offsetHeight;
+                if(document.documentElement.classList.contains('ist-desktop-zoom-active')) {
+                  const docW=document.documentElement.scrollWidth, center=r.left+window.scrollX+r.width/2;
+                  const left=Math.max(8,Math.min(docW-a-b-32,center-(a+b+24)/2));
+                  buttons[0].style.left=left+'px';buttons[1].style.left=(left+a+24)+'px';
+                  buttons.forEach(button=>button.style.top=(r.bottom+window.scrollY+4)+'px');return;
+                }
                 const side = r.left >= a+24 && w-r.right >= b+24;
                 // No modification to the footer or dial: all links are outside normal layout.
                 const y = side ? Math.max(0,Math.min(h-bh,r.top+(r.height-bh)/2)) : (r.bottom+bh+4<=h ? Math.max(0,r.bottom+2) : 2);
@@ -718,7 +750,8 @@ jobs:
               close.addEventListener('click',dismiss);
               overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
               document.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape'){e.preventDefault();dismiss();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
-              window.addEventListener('resize',place); window.addEventListener('scroll',place,{passive:true});
+              window.addEventListener('resize',()=>requestAnimationFrame(place)); window.addEventListener('scroll',place,{passive:true});
+              new MutationObserver(place).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
               if(window.visualViewport)window.visualViewport.addEventListener('resize',place);
               if(typeof ResizeObserver!=='undefined')new ResizeObserver(place).observe(footer);
               if(document.fonts)document.fonts.ready.then(place);
@@ -1036,6 +1069,9 @@ jobs:
               assert.ok(await p.locator('#hand').evaluate(g=>[...g.querySelectorAll('*')].some(el=>/handSymbol/.test([el.getAttribute('class'),el.getAttribute('href'),el.getAttribute('xlink:href')].join(' ')))));
               assert.equal(await p.locator('.ist-event-label').count(),4);
               assert.equal(await p.locator('#ecliptic_positive_hourAngleStar').count(), 1);
+              assert.equal(await p.locator('#ist-white-flag-star').count(),1);
+              assert.equal(await p.locator('#ist-white-flag-star').evaluate(e=>e.points.numberOfItems),10);
+              assert.equal(await p.locator('#ist-white-flag-star').evaluate(e=>getComputedStyle(e).fill),'rgb(255, 255, 255)');
               assert.equal(await p.title(), 'Noyan’ın Astronomik Saati');
               const oph = await p.locator('#symbols .ist-oph').evaluate(e => {
                 const m=e.getCTM(), parent=e.parentElement.getCTM();
