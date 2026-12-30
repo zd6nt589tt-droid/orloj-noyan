@@ -610,25 +610,21 @@ jobs:
           cat > dist/prague-clock/orloj-info.js <<'ORLOJ_INFO_JS'
           (() => {
             'use strict';
-            const differences = `<p>Prag Astronomik Saati’nden (Orloj) ilham alınarak, açık kaynak kodları ve modern astronomik hesaplamalar kullanılarak geliştirilmiştir.</p>
+            const differences = `<p>Bu astronomik saat, Prag Astronomik Saati (Orloj) temel alınarak, açık kaynak kodları ve modern astronomik hesaplamalar kullanılarak yapılmıştır.</p>
             <ul>
-            <li><strong>Coğrafi konum:</strong> Gökyüzü geometrisi İstanbul’un enlemine göre düzenlenmiştir.</li>
-            <li><strong>13 gerçek takımyıldızı:</strong> Geleneksel 12 eşit burç dilimi yerine, Yılancı da dahil 13 takımyıldızı, ekliptikle kesişen gerçek sınırlarına göre gösterilmektedir.</li>
-            <li><strong>Modern astronomik hesaplamalar:</strong> Güneş ve Ay’ın kadran üzerindeki konumları modern astronomik modellerle hesaplanmaktadır.</li>
-            <li><strong>Ay’ın yörünge eğimi:</strong> Ay göstergesi ekliptik çizgisine bağlı değildir; gerçek yörünge hareketine göre çizginin içine veya dışına geçebilir.</li>
-            <li><strong>Ay paralaksı ve evresi:</strong> Ay’ın görünen konumu ve aydınlık yüzü İstanbul’daki gözlemciye göre hesaplanmaktadır.</li>
-            <li><strong>Güneş’in yıllık hareketi:</strong> Kısa çizgiler ekliptik boylamında 6° aralıkları, uzun çizgiler ise takımyıldızları arasındaki geçiş sınırlarını gösterir.</li>
-            <li><strong>Dünya gösterimi:</strong> Kadranın merkezindeki Dünya, gerçek coğrafi verilerle İstanbul merkezli bir perspektifte çizilmiştir.</li>
+            <li><strong>13 takımyıldızı:</strong> Geleneksel 12 eşit burç dilimi yerine, Yılancı da dahil 13 takımyıldızı, ekliptikle kesişen gerçek sınırlarına göre gösterilmektedir.</li>
+            <li><strong>Gündüz, gece, şafak ve alacakaranlık:</strong> Bu alanların sınırları İstanbul’un enlemine göre hesaplanmıştır. Prag Orloj’unda şafak ve akşam alacakaranlığı kuşakları kadranın alt kısmında birleşir. İstanbul’da ise yıl boyunca astronomik gece oluştuğundan bu iki kuşak gece alanıyla birbirinden ayrılır.</li>
+            <li><strong>Astronomik konum hesaplamaları:</strong> Güneş ve Ay’ın kadran üzerindeki anlık konumları modern astronomik modeller kullanılarak hesaplanmaktadır.</li>
+            <li><strong>Ay’ın yörünge eğimi:</strong> Ay’ın ekliptik düzlemine göre yaklaşık 5,1° olan yörünge eğimi hesaba katılmaktadır. Ay göstergesi, yörünge hareketine bağlı olarak ekliptik çizgisinin içinde veya dışında yer alabilmektedir.</li>
+            <li><strong>Ay’ın görünen konumu ve evresi:</strong> Ay’ın gökyüzündeki konumu, aydınlık yüzünün oranı ve yönü, İstanbul’daki gözlemcinin konumuna göre hesaplanmaktadır.</li>
             </ul>`;
             const questions = `<p><strong>Dakikanın tam olarak nereden okunduğunu bulabilir misiniz?</strong></p><p><strong>Mavi kuyruklu yıldızın görevi nedir?</strong></p>`;
-            const differencesEN = `<p>Inspired by the Prague Astronomical Clock (Orloj), this clock was developed using open-source code and modern astronomical calculations.</p><ul>
-            <li><strong>Geographic location:</strong> The sky geometry is adapted to Istanbul’s latitude.</li>
-            <li><strong>13 actual constellations:</strong> Instead of the traditional twelve equal zodiac signs, the dial shows thirteen constellations, including Ophiuchus, according to their boundaries along the ecliptic.</li>
-            <li><strong>Modern astronomical calculations:</strong> The positions of the Sun and Moon on the dial are calculated using modern astronomical models.</li>
-            <li><strong>Lunar orbital inclination:</strong> The Moon is not restricted to the ecliptic line; its actual orbital motion can take it inside or outside that line.</li>
-            <li><strong>Lunar parallax and phase:</strong> The Moon’s apparent position and illuminated face are calculated for an observer in Istanbul.</li>
-            <li><strong>Annual motion of the Sun:</strong> Short marks indicate 6° intervals of ecliptic longitude; long marks indicate transitions between constellations.</li>
-            <li><strong>Earth:</strong> The Earth at the centre of the dial is drawn using real geographic data from an Istanbul-centred perspective.</li></ul>`;
+            const differencesEN = `<p>This astronomical clock is based on the Prague Astronomical Clock (Orloj) and uses open-source code and modern astronomical calculations.</p><ul>
+            <li><strong>13 constellations:</strong> Instead of the traditional twelve equal zodiac signs, thirteen constellations, including Ophiuchus, are displayed according to their actual boundaries along the ecliptic.</li>
+            <li><strong>Daylight, night, dawn and dusk:</strong> The boundaries of these areas are calculated for Istanbul’s latitude. On the Prague Orloj, the dawn and dusk bands merge at the bottom of the dial. In Istanbul, astronomical night occurs throughout the year, so these two bands are separated by the night area.</li>
+            <li><strong>Astronomical position calculations:</strong> The instantaneous positions of the Sun and Moon on the dial are calculated using modern astronomical models.</li>
+            <li><strong>Lunar orbital inclination:</strong> The Moon’s orbital inclination of approximately 5.1° relative to the ecliptic plane is taken into account. Depending on its orbital motion, the Moon can appear inside or outside the ecliptic line.</li>
+            <li><strong>Apparent position and phase of the Moon:</strong> The Moon’s apparent position, illuminated fraction and orientation are calculated from the perspective of an observer in Istanbul.</li></ul>`;
             const questionsEN = `<p><strong>Can you find exactly where to read the minutes?</strong></p><p><strong>What is the purpose of the blue comet?</strong></p>`;
             function start() {
               const footer = document.getElementById('ist-footer');
@@ -1179,6 +1175,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-
-
