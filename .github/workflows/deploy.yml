@@ -312,15 +312,15 @@ jobs:
               s = sub(s, '<circle cx="0" cy="0" r="250" class="baseCircle"/>', '')
               s = sub(s, '<g id="unequalHourBorders"', '<g id="ist-faded-boundaries" mask="url(#ist-edge-fade)"><g id="unequalHourBorders"')
               s = sub(s, '<g id="baseCircles"', '</g><g id="baseCircles"')
+              s = re.sub(r'<circle\b[^>]*class="(?:pin|pinSphere)"[^>]*/>', '', s)
+              s = sub(s, '<use href="#hourAngleStarSymbol" class="hourAngleStarSymbol"/>', '<polygon id="ist-white-flag-star" points="185.200000,0.000000 190.589667,-1.751209 190.589667,-7.418241 193.920665,-2.833516 199.310333,-4.584725 195.979335,-0.000000 199.310333,4.584725 193.920665,2.833516 190.589667,7.418241 190.589667,1.751209" fill="#FFFFFF" stroke="none"/>')
               return s
           edit('src/app/app.component.html', html)
 
           p = Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
           /* Istanbul V56.1: maximized dial, Turkish labels, original sun/moon size, twin comet markers, vector Earth, inward vector edge fade. */
-          .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; width:100vw; height:var(--mfvh); min-height:0; padding:0; margin:0; background:#FFFFFF; overflow:hidden; }
           .controls, #alt-language-menu, .info-panel-overlay { display:none !important; }
-          #svg-wrapper { position:relative; flex:none; align-self:center; width:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); height:min(100vw, max(150px, calc(var(--mfvh) - clamp(118px, 18vh, 168px)))); margin-top:2px; }
           #svg-wrapper > svg { display:block; width:100%; height:100%; min-width:0; min-height:0; margin:0; shape-rendering:geometricPrecision; text-rendering:geometricPrecision; }
           #svg-wrapper > .svg-overlay { position:absolute; top:0; right:0; bottom:0; left:0; }
           #time, #globe-host, #symbols, #unequalHourLabels { filter:none; }
@@ -411,11 +411,10 @@ jobs:
           p.write_text(t,encoding='utf-8')
           p=Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
-          .wrapper, .wrapper.narrow, .wrapper.collapsed { gap:0; justify-content:center; height:auto; min-height:100vh; min-height:100dvh; overflow:visible; }
-          #svg-wrapper { width:var(--ist-dial-size, min(100vw, 75vh)); height:var(--ist-dial-size, min(100vw, 75vh)); margin:0; transition:none; flex:none; }
+          .wrapper, .wrapper.narrow, .wrapper.collapsed { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:0; box-sizing:border-box; width:var(--ist-page-width,100%); height:auto; min-height:0; margin:0 auto; padding:0; background:#fff; overflow:visible; }
+          #svg-wrapper { position:relative; flex:none; align-self:center; width:var(--ist-dial-size,min(100vw,75vh)) !important; height:var(--ist-dial-size,min(100vw,75vh)) !important; max-width:none; max-height:none; margin:0; transition:none; }
           #svg-wrapper > svg { transition:none; }
-          .wrapper.ist-desktop-zoom { width:max(100vw, var(--ist-zoom-dial-size, 0px)) !important; justify-content:flex-start; padding-bottom:56px; box-sizing:border-box; }
-          #ist-footer { box-sizing:border-box; width:max-content; max-width:98vw; font:400 clamp(9px,1.0vw,14px)/1.25 Cinzel,Georgia,serif; padding:0 4px 4px; }
+          #ist-footer { box-sizing:border-box; width:max-content; max-width:98%; font:400 var(--ist-footer-font,14px)/1.25 Cinzel,Georgia,serif; padding:0 4px 4px; }
           #ist-footer .ist-date, #ist-footer .ist-data { font:inherit; text-transform:uppercase; letter-spacing:0; margin:0; }
           .ist-date { white-space:nowrap; }
           .ist-details { display:flex; flex-wrap:wrap; justify-content:center; column-gap:1.15em; row-gap:0; }
@@ -431,7 +430,6 @@ jobs:
           #ist-footer .ist-clock > .ist-colon { width:.30em; }
           #ist-footer .ist-short-time { font:inherit; }
           #ist-footer .ist-credit { font-family:inherit; }
-          @media(max-width:420px) { #ist-footer { font-size:clamp(8.5px,2.35vw,10px); } }
 
           ''',encoding='utf-8')
           p=Path('src/styles.scss')
@@ -528,11 +526,11 @@ jobs:
             const IST={x:0,y:0}, PEL={x:-2.9615336321310064,y:2.8516195216626574};
             mk('path',{d:TURKEY_PATH,fill:'#E30A17'},layer);
             const marks=mk('g',{id:'ist-turkey-marks'},layer);
-            mk('circle',{cx:IST.x,cy:IST.y,r:.16,fill:'#111'},marks);
-            mk('circle',{cx:PEL.x,cy:PEL.y,r:.16,fill:'#111'},marks);
-            const label=mk('g',{id:'ist-turkey-labels','font-family':'Cinzel, Georgia, serif','font-weight':'700','font-size':'0.86','text-rendering':'geometricPrecision','paint-order':'stroke',stroke:'rgba(34,21,14,.55)','stroke-width':'0.16','stroke-linejoin':'round','pointer-events':'none'},layer);
-            mk('text',{x:'0.44',y:'-0.06',fill:'#FFFFFF','dominant-baseline':'middle'},label).textContent='İstanbul';
-            mk('text',{x:String(PEL.x+0.46),y:String(PEL.y+0.18),fill:'#FFFFFF','font-size':'0.82','dominant-baseline':'middle'},label).textContent='Pelitköy';
+            mk('circle',{cx:IST.x,cy:IST.y,r:.28,fill:'#111'},marks);
+            mk('circle',{cx:PEL.x,cy:PEL.y,r:.28,fill:'#111'},marks);
+            const label=mk('g',{id:'ist-turkey-labels','font-family':'Cinzel, Georgia, serif','font-weight':'700','font-size':'1.7','text-rendering':'geometricPrecision',style:'font-size:1.7px !important; fill:white !important;','paint-order':'stroke',stroke:'rgba(34,21,14,.55)','stroke-width':'0.22','stroke-linejoin':'round','pointer-events':'none'},layer);
+            mk('text',{x:'0.65',y:'-0.55',fill:'#FFFFFF','dominant-baseline':'middle'},label).textContent='İstanbul';
+            mk('text',{x:String(PEL.x+0.65),y:String(PEL.y+0.45),fill:'#FFFFFF','font-size':'1.7','dominant-baseline':'middle'},label).textContent='Pelitköy';
           }
 
           function stripMechanicalArms(overlay) {
@@ -552,15 +550,11 @@ jobs:
           }
 
           function installFlagStar(overlay) {
-            const original=overlay.querySelector('#ecliptic_positive_hourAngleStar'), content=overlay.querySelector('g.content');
-            if(!original||!content)return ()=>{};
-            const ns='http://www.w3.org/2000/svg', star=document.createElementNS(ns,'polygon');
-            star.id='ist-white-flag-star';star.setAttribute('fill','#FFFFFF');star.setAttribute('stroke','none');star.style.setProperty('fill','#FFFFFF','important');star.style.pointerEvents='none';
-            const b=original.getBBox();const radius=Math.min(b.width,b.height)/2;
-            if(!(radius>0))return ()=>{};
-            original.style.setProperty('opacity','0','important');content.appendChild(star);
-            function update(){const m=original.getScreenCTM(),c=content.getScreenCTM();if(!m||!c)return;const t=c.inverse().multiply(m),p=new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(t),r=radius*Math.min(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));
-              const points=Array.from({length:10},(_,i)=>{const a=Math.PI+i*Math.PI/5,k=i%2?r*(3-Math.sqrt(5))/2:r;return `${p.x+k*Math.cos(a)},${p.y+k*Math.sin(a)}`;});star.setAttribute('points',points.join(' '));}
+            const star=overlay.querySelector('#ist-white-flag-star');
+            const parent=overlay.querySelector('#ecliptic_positive_hourAngleStar');
+            if(!star||!parent)throw Error('Sidereal star missing');
+            // Preserve the native moving center (193,0); only counterrotate the icon.
+            function update(){const m=parent.getScreenCTM();if(!m)return;const angle=Math.atan2(m.b,m.a)*180/Math.PI;star.setAttribute('transform',`rotate(${-angle} 193 0)`);}
             update();return update;
           }
 
@@ -573,6 +567,9 @@ jobs:
             ensureVectorEarth(overlay);
             ensureTurkeyFocus(overlay);
             stripMechanicalArms(overlay);
+            const locations=overlay.querySelector('#ist-turkey-marks'), labels=overlay.querySelector('#ist-turkey-labels');
+            const foreground=overlay.querySelector('g.content');
+            foreground.append(locations,labels);
             const updateFlagStar=installFlagStar(overlay);
             const mk=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
             const svg=mk('svg',{id:'ist-comets',viewBox:'-300 -300 600 600','aria-hidden':'true'},wrapper);
@@ -598,36 +595,32 @@ jobs:
             let offsets=[];
             function measureNames(){const widths=chars.map(c=>(c===' '?4.5:glyphs[c].w)*nameScale);let x=0;const centers=widths.map(w=>{const c=x+w/2;x+=w;return c;});offsets=centers.map(c=>c-centers[anchor]);}
             const zooming=()=>window.visualViewport && Math.abs(window.visualViewport.scale-1)>.015;
-            let lastSize=0, lastW=0, lastH=0;
             const desktop=matchMedia('(hover: hover) and (pointer: fine)');
             const pageWrapper=wrapper.closest('.wrapper');
+            const key='orloj-layout-dpr-v2:'+screen.width+'x'+screen.height;
+            let baseline=window.devicePixelRatio||1;
+            if(desktop.matches){try{const saved=Number(sessionStorage.getItem(key));if(saved>0)baseline=saved;else sessionStorage.setItem(key,String(baseline));}catch(e){}}
             function layout(){
               if(zooming())return;
-              const h=document.documentElement.clientHeight,w=document.documentElement.clientWidth;
-              // Chromium outerWidth is in unzoomed window units; narrow emulated viewports may have a minimum outerWidth.
-              const outer=window.outerWidth||window.innerWidth;
-              const usable=desktop.matches && outer<=screen.width+32 && outer>0;
-              const ratio=usable?outer/Math.max(1,window.innerWidth):1;
-              const desktopZoom=usable && Math.abs(ratio-1)>.06;
-              let footerHeight=footer.offsetHeight;
-              if(desktopZoom){
-                const probe=footer.cloneNode(true);probe.removeAttribute('id');
-                // Measure the original footer at the unzoomed width, without altering the live footer.
-                probe.id='ist-footer';Object.assign(probe.style,{position:'absolute',visibility:'hidden',pointerEvents:'none',left:'0',top:'0',maxWidth:Math.floor(w*ratio*.98)+'px',fontSize:Math.max(9,Math.min(14,w*ratio*.01))+'px'});
-                footer.parentElement.appendChild(probe);footerHeight=probe.offsetHeight;probe.remove();
-              }
-              const size=Math.max(80,Math.floor(Math.min(w*(desktopZoom?ratio:1),h*(desktopZoom?ratio:1)-footerHeight-4)));
-              document.documentElement.classList.toggle('ist-desktop-zoom-active',desktopZoom);
-              if(pageWrapper){pageWrapper.classList.toggle('ist-desktop-zoom',desktopZoom);pageWrapper.style.setProperty('--ist-zoom-dial-size',size+'px');}
-              if(size!==lastSize){wrapper.style.setProperty('--ist-dial-size',size+'px');lastSize=size;}
-              lastW=w;lastH=h;
+              const ratio=desktop.matches?(window.devicePixelRatio||1)/baseline:1;
+              const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
+              const normalW=Math.round(w*ratio),normalH=Math.round(h*ratio);
+              const font=normalW<=420?Math.max(8.5,Math.min(10,normalW*.0235)):Math.max(9,Math.min(14,normalW*.01));
+              pageWrapper.style.setProperty('--ist-page-width',Math.max(w,normalW)+'px');
+              pageWrapper.style.setProperty('--ist-footer-font',font+'px');
+              footer.style.maxWidth=Math.floor(normalW*.98)+'px';
+              const header=pageWrapper.querySelector('#ist-language');
+              const reserved=(header?header.offsetHeight:26)+footer.offsetHeight+4;
+              const size=Math.max(80,Math.floor(Math.min(normalW,normalH-reserved)));
+              wrapper.style.setProperty('--ist-dial-size',size+'px');
+              pageWrapper.style.paddingTop=Math.max(0,Math.floor((h-size-reserved)/2))+'px';
+              pageWrapper.dataset.layoutRatio=String(ratio);
             }
             let layoutFrame=0;
             function scheduleLayout(){cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(layout);}
             if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(scheduleLayout);ro.observe(footer);}
             window.addEventListener('resize',scheduleLayout);if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleLayout);layout();
             function watchDpr(){const mq=matchMedia(`(resolution: ${window.devicePixelRatio||1}dppx)`);mq.addEventListener('change',()=>{scheduleLayout();watchDpr();},{once:true});}watchDpr();
-            function moonArm(){const arm=overlay.querySelector('#ist-moon-arm'),moon=overlay.querySelector('#moonSunlit');if(!arm||!moon)return;const a=arm.getScreenCTM(),m=moon.getScreenCTM();if(!a||!m)return;const p=new DOMPoint(0,0).matrixTransform(m).matrixTransform(a.inverse());const r=Math.hypot(p.x,p.y);if(r<1)return;const localRadius=12*Math.hypot(m.a,m.b)/Math.hypot(a.a,a.b);const k=Math.max(0,(r-localRadius+.4)/r);arm.setAttribute('x2',p.x*k);arm.setAttribute('y2',p.y*k);arm.dataset.centerError=String(Math.abs(p.x*(p.y*k)-p.y*(p.x*k)));}
             function fitLabels(){
               const numbers=Array.from(base.querySelectorAll('#unequalHourLabels text'));
               const labels=Array.from(base.querySelectorAll('.ist-event-label'));
@@ -645,7 +638,7 @@ jobs:
             measureNames();
             function frame(){requestAnimationFrame(frame);if(document.hidden)return;const p=timeParts(new Date()), a=p.minute*TAU/60;comet.setAttribute('transform',`rotate(${p.second*6})`);const direction=Math.cos(a)>=0?1:-1;
               letters.forEach((e,i)=>{const t=a+direction*offsets[i]/radius;let rot=t*180/Math.PI+(direction<0?180:0);e.setAttribute('transform',`translate(${radius*Math.sin(t)} ${-radius*Math.cos(t)}) rotate(${rot})`);});
-              updateFlagStar();moonArm();svg.dataset.minute=String(p.minute);svg.dataset.second=String(p.second);
+              updateFlagStar();svg.dataset.minute=String(p.minute);svg.dataset.second=String(p.second);
             }
             requestAnimationFrame(frame);
           }
@@ -660,10 +653,9 @@ jobs:
           p.write_text(s.replace('</body>', '<script src="swift-tuttle.js" defer></script></body>',1),encoding='utf-8')
           ADD_SCRIPT
           cat > dist/prague-clock/orloj-info.css <<'ORLOJ_INFO_CSS'
-          #ist-info-nav {position:fixed; z-index:20; pointer-events:none; inset:0; font:400 14px/1.25 Georgia,serif; color:#453B2B;}
-          html.ist-desktop-zoom-active #ist-info-nav {position:absolute; inset:0; }
-          #ist-info-nav button {position:absolute; pointer-events:auto; border:0; background:transparent; color:inherit; font:inherit; text-transform:none; font-variant:normal; padding:8px 4px; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;}
-          #ist-language {position:fixed; top:8px; right:12px; z-index:21; color:#453B2B; font:400 14px/1.25 Cinzel,Georgia,serif; display:flex; align-items:center; gap:4px;}
+          #ist-info-nav {display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:4px 24px; font:400 1em/1.25 Georgia,serif; color:#453B2B; }
+          #ist-info-nav button {border:0; background:transparent; color:inherit; font:inherit; text-transform:none; font-variant:normal; padding:3px 4px; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;}
+          #ist-language {align-self:stretch; justify-content:flex-end; padding:0 12px; box-sizing:border-box; color:#453B2B; font:400 var(--ist-footer-font,14px)/1.25 Cinzel,Georgia,serif; display:flex; align-items:center; gap:4px;}
           #ist-language button {border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:7px 4px;}
           #ist-language button[aria-pressed="true"] {text-decoration:underline; text-underline-offset:3px;}
           #ist-language button:focus-visible {outline:2px solid #AD8D43;}
@@ -708,37 +700,19 @@ jobs:
               selector.id='ist-language'; selector.setAttribute('aria-label',en?'Language':'Dil');
               selector.innerHTML='<button type="button" lang="tr" aria-label="Türkçe">TR</button><span aria-hidden="true">|</span><button type="button" lang="en" aria-label="English">EN</button>';
               Array.from(selector.querySelectorAll('button')).forEach((button,i)=>{const lang=i?'en':'tr';button.setAttribute('aria-pressed',String(lang===footer.lang));button.addEventListener('click',()=>{try{localStorage.setItem('orloj-language',lang);}catch(e){return;}if(lang!==footer.lang)location.reload();});});
-              document.body.appendChild(selector);
+              footer.closest('.wrapper').prepend(selector);
               const nav = document.createElement('nav');
               nav.id = 'ist-info-nav'; nav.lang = footer.lang; nav.setAttribute('aria-label',en?'About the clock':'Saat hakkında');
               nav.innerHTML = '<button type="button" aria-haspopup="dialog">Orloj’dan farkları</button><button type="button" aria-haspopup="dialog">İki küçük soru</button>';
               const overlay = document.createElement('div');
               overlay.id = 'ist-info-overlay'; overlay.hidden = true; overlay.lang = footer.lang;
               overlay.innerHTML = '<section id="ist-info-panel" role="dialog" aria-modal="true" aria-labelledby="ist-info-title"><button id="ist-info-close" type="button" aria-label="Kapat">×</button><h2 id="ist-info-title"></h2><div id="ist-info-content"></div></section>';
-              document.body.appendChild(nav); document.body.appendChild(overlay);
+              footer.appendChild(nav); document.body.appendChild(overlay);
               const buttons = Array.from(nav.querySelectorAll('button'));
               buttons.forEach((button,i)=>button.textContent=titles[i]);
               const close = overlay.querySelector('button');
               close.setAttribute('aria-label',en?'Close':'Kapat');
               let opener = null;
-              function place() {
-                if (window.visualViewport && Math.abs(window.visualViewport.scale-1)>.015) return;
-                const r = footer.getBoundingClientRect(), w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
-                nav.style.fontSize = getComputedStyle(footer).fontSize; selector.style.fontSize=nav.style.fontSize;
-                const a = buttons[0].offsetWidth, b = buttons[1].offsetWidth, bh = buttons[0].offsetHeight;
-                if(document.documentElement.classList.contains('ist-desktop-zoom-active')) {
-                  const docW=document.documentElement.scrollWidth, center=r.left+window.scrollX+r.width/2;
-                  const left=Math.max(8,Math.min(docW-a-b-32,center-(a+b+24)/2));
-                  buttons[0].style.left=left+'px';buttons[1].style.left=(left+a+24)+'px';
-                  buttons.forEach(button=>button.style.top=(r.bottom+window.scrollY+4)+'px');return;
-                }
-                const side = r.left >= a+24 && w-r.right >= b+24;
-                // No modification to the footer or dial: all links are outside normal layout.
-                const y = side ? Math.max(0,Math.min(h-bh,r.top+(r.height-bh)/2)) : (r.bottom+bh+4<=h ? Math.max(0,r.bottom+2) : 2);
-                buttons[0].style.left = (side ? r.left-a-16 : Math.max(8,(w-Math.min(w,Math.max(r.width,a+b+24)))/2))+'px';
-                buttons[1].style.left = (side ? r.right+16 : Math.min(w-b-8,(w+Math.min(w,Math.max(r.width,a+b+24)))/2-b))+'px';
-                buttons.forEach(button=>button.style.top=y+'px');
-              }
               function open(i) {
                 opener=buttons[i];
                 overlay.querySelector('h2').textContent=titles[i];
@@ -750,12 +724,6 @@ jobs:
               close.addEventListener('click',dismiss);
               overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
               document.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape'){e.preventDefault();dismiss();}else if(e.key==='Tab'){e.preventDefault();close.focus();}});
-              window.addEventListener('resize',()=>requestAnimationFrame(place)); window.addEventListener('scroll',place,{passive:true});
-              new MutationObserver(place).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
-              if(window.visualViewport)window.visualViewport.addEventListener('resize',place);
-              if(typeof ResizeObserver!=='undefined')new ResizeObserver(place).observe(footer);
-              if(document.fonts)document.fonts.ready.then(place);
-              place();
             }
             if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
           })();
@@ -782,7 +750,7 @@ jobs:
               assert copyright>=0
               out.write_text(text[copyright:end]+'\n',encoding='utf-8')
           AE_LICENSE
-          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V56.1: Noto Sans Symbols OFL vector zodiac; exact 6-degree ticks; independent Swiss Ephemeris reference tests; Istanbul astronomy; 13 constellations; photo-inspired colors; lunar arm; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; exact temporal-hour curves on the original dial radius; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet; inward vector edge fade without a frame; reduced name glyphs.' > dist/prague-clock/MODIFICATIONS.txt
+          printf '%s\n' 'Original software: Kerry Shetline (MIT). Original SVG: Jan Tošovský (CC BY 3.0). Astronomy Engine 2.1.19: Don Cross (MIT). V56.1: Noto Sans Symbols OFL vector zodiac; exact 6-degree ticks; independent Swiss Ephemeris reference tests; Istanbul astronomy; 13 constellations; photo-inspired colors; arm-free dial; smaller Ophiuchus; vector Swift-Tuttle and orbital minute names; Turkish labels; fixed-width time digits; exact temporal-hour curves on the original dial radius; explicit UTC+3 civil hand; unified family-name typography; geographic SVG Earth from Natural Earth (public domain); Cinzel Bold glyph outlines by Natanael Gama; exact topocentric Sun/Moon, astronomical twilight; restored light-gold Roman numerals; neutral gray minute-name orbit; normalized minute-name glyphs; blue ion comet; inward vector edge fade without a frame; reduced name glyphs.' > dist/prague-clock/MODIFICATIONS.txt
           cat > dist/prague-clock/NOTO-SYMBOLS-LICENSE.txt <<'NOTO_LICENSE'
           Noto Sans Symbols — SVG outlines derived from Noto Sans Symbols Regular.
           Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -955,7 +923,7 @@ jobs:
           version='orloj-'+digest.hexdigest()[:20]
           urls=['./'+p.relative_to(root).as_posix() for p in files]
           worker="""const CACHE = %s, ASSETS = %s;
-          self.addEventListener('install', event => {event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(u => new Request(u, {cache: 'reload'})))));});
+          self.addEventListener('install', event => {event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(u => new Request(u, {cache: 'reload'}))).then(()=>self.skipWaiting())));});
           self.addEventListener('activate', event => {event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('orloj-') && k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
           self.addEventListener('message', event => {if(event.data === 'activate-update') self.skipWaiting();});
           self.addEventListener('fetch', event => {
@@ -974,17 +942,14 @@ jobs:
             if(!('serviceWorker' in navigator)) return;
             window.addEventListener('load',function(){
               navigator.serviceWorker.register('./sw.js').then(function(reg){
-                var requested=false;
-                navigator.serviceWorker.addEventListener('controllerchange',function(){if(requested) location.reload();});
+                var hadController=!!navigator.serviceWorker.controller, refreshing=false;
+                navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadController&&!refreshing){refreshing=true;location.reload();}hadController=true;});
                 var check=function(){
                   if(document.hidden || !navigator.onLine) return;
                   reg.update().catch(function(){});
-                  var hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
-                  if(hour===4 && reg.waiting && (!window.visualViewport || Math.abs(window.visualViewport.scale-1)<0.015)){
-                    requested=true;reg.waiting.postMessage('activate-update');
-                  }
+                  if(reg.waiting)reg.waiting.postMessage('activate-update');
                 };
-                setInterval(check,60000);
+                check();setInterval(check,60000);
               }).catch(function(e){console.warn('Offline cache unavailable',e);});
             });
           })();"""
@@ -1072,6 +1037,11 @@ jobs:
               assert.equal(await p.locator('#ist-white-flag-star').count(),1);
               assert.equal(await p.locator('#ist-white-flag-star').evaluate(e=>e.points.numberOfItems),10);
               assert.equal(await p.locator('#ist-white-flag-star').evaluate(e=>getComputedStyle(e).fill),'rgb(255, 255, 255)');
+              assert.equal(await p.locator('#svg-wrapper circle.pin,#svg-wrapper circle.pinSphere').count(),0);
+              assert.deepEqual(await p.locator('#ist-turkey-labels text').allTextContents(),['İstanbul','Pelitköy']);
+              assert.equal(await p.locator('#ist-turkey-marks circle').count(),2);
+              assert.ok(await p.locator('#ist-turkey-labels').evaluate(e=>e.parentElement.lastElementChild===e));
+
               assert.equal(await p.title(), 'Noyan’ın Astronomik Saati');
               const oph = await p.locator('#symbols .ist-oph').evaluate(e => {
                 const m=e.getCTM(), parent=e.parentElement.getCTM();
@@ -1170,6 +1140,21 @@ jobs:
                 const initial=await width();const cdp=await zoomPage.context().newCDPSession(zoomPage);
                 for(const scale of [2,3,1]){await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:scale});await zoomPage.waitForTimeout(350);assert.ok(Math.abs(await width()-initial)<=2,'Pinch zoom must not resize dial layout');}
               }finally{await zoomPage.close();}
+              const desktopZoomPage=await b.newPage({locale:'tr-TR',viewport:{width:1440,height:900},deviceScaleFactor:1,screen:{width:1440,height:900}});
+              try {
+                await desktopZoomPage.goto('http://localhost:8765',{waitUntil:'load'});
+                await desktopZoomPage.waitForSelector('#ist-info-nav');
+                await desktopZoomPage.waitForTimeout(350);
+                const cdp=await desktopZoomPage.context().newCDPSession(desktopZoomPage);
+                const measure=()=>desktopZoomPage.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect();return {dial:r('svg-wrapper').width,footer:r('ist-footer').top,nav:r('ist-info-nav').top,lang:r('ist-language').bottom,top:r('svg-wrapper').top,bottom:r('svg-wrapper').bottom};});
+                const initial=await measure();
+                for(const z of [2,3,.9,1,2,1]){
+                  await cdp.send('Emulation.setDeviceMetricsOverride',{width:Math.round(1440/z),height:Math.round(900/z),deviceScaleFactor:z,mobile:false,screenWidth:1440,screenHeight:900});
+                  await desktopZoomPage.waitForTimeout(350);
+                  const v=await measure();assert.ok(Math.abs(v.dial-initial.dial)<5,JSON.stringify({z,initial,v}));
+                  assert.ok(v.lang<=v.top+1&&v.footer>=v.bottom-1&&v.nav>=v.footer,JSON.stringify({z,v}));
+                }
+              }finally{await desktopZoomPage.close();}
               const minutePage=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},timezoneId:'America/New_York'});
               try {
                 await minutePage.clock.setFixedTime(new Date('2026-12-27T13:01:50Z'));
