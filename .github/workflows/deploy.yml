@@ -412,8 +412,11 @@ jobs:
           p=Path('src/app/app.component.scss')
           p.write_text(p.read_text(encoding='utf-8') + '''
           .wrapper, .wrapper.narrow, .wrapper.collapsed { gap:0; justify-content:center; height:auto; min-height:100vh; min-height:100dvh; overflow:visible; }
-          #svg-wrapper { width:var(--ist-dial-size, min(100vw, 75vh)); height:var(--ist-dial-size, min(100vw, 75vh)); margin:0; transition:none; }
+          #svg-wrapper { width:44rem; height:44rem; margin:0; transition:none; flex:none; }
           #svg-wrapper > svg { transition:none; }
+          @media (hover: none), (pointer: coarse) {
+            #svg-wrapper { width:var(--ist-dial-size, min(100vw, 75vh)); height:var(--ist-dial-size, min(100vw, 75vh)); }
+          }
           #ist-footer { box-sizing:border-box; width:max-content; max-width:98vw; font:400 clamp(9px,1.0vw,14px)/1.25 Cinzel,Georgia,serif; padding:0 4px 4px; }
           #ist-footer .ist-date, #ist-footer .ist-data { font:inherit; text-transform:uppercase; letter-spacing:0; margin:0; }
           .ist-date { white-space:nowrap; }
@@ -526,11 +529,12 @@ jobs:
             const TURKEY_PATH="M22.7707,4.9545L22.1540,5.3841L21.5945,5.0148L19.9368,5.0634L19.3732,5.4432L17.8023,5.9722L17.0324,6.0513L15.4616,6.9525L14.2752,7.1018L13.4728,6.8453L11.9186,7.5173L11.4133,7.2068L11.4135,8.2330L11.0501,8.6683L10.6841,9.1024L10.0847,8.3196L10.5919,7.5868L9.7095,7.8155L8.4566,7.4836L7.5009,8.6024L5.2587,8.9227L4.0277,7.9828L2.4321,7.9621L2.1018,8.7299L1.0753,8.9605L-0.3634,7.9870L-1.9798,8.0050L-2.8202,6.1596L-3.8583,5.1095L-3.1200,3.6958L-4.0018,2.7881L-2.3884,1.0634L-0.2227,1.0126L0.3636,-0.3919L3.0173,-0.1842L4.6414,-1.4343L6.2143,-2.0277L8.4667,-2.2049L10.9529,-1.1018L12.9838,-0.5883L14.5373,-1.0535L15.7229,-1.0394L17.1754,-2.2119L18.5758,-2.5146L19.9942,-1.8353L20.3260,-1.2371L20.3438,-0.3337L21.4134,-0.0619L22.0311,0.3673L21.1984,1.0517L21.9627,3.0449L21.7846,3.6532L22.7707,4.9545L22.7707,4.9545ZM-3.9368,-1.5767L-2.5236,-2.1200L-1.3476,-1.8534L-1.1917,-1.1415L0.0139,-0.5390L-0.2396,-0.0866L-1.8953,0.0007L-2.5015,0.5612L-3.6984,1.5260L-4.1135,0.6521L-4.0818,0.2717L-3.7438,0.0753L-3.2807,-1.0678L-3.9368,-1.5767Z";
             const IST={x:0,y:0}, PEL={x:-2.9615336321310064,y:2.8516195216626574};
             mk('path',{d:TURKEY_PATH,fill:'#E30A17'},layer);
-            mk('circle',{cx:IST.x,cy:IST.y,r:.40,fill:'#111'},layer);
-            mk('circle',{cx:PEL.x,cy:PEL.y,r:.30,fill:'#111'},layer);
-            const label=mk('g',{'font-family':'Cinzel, Georgia, serif','font-weight':'700','font-size':'0.94','text-rendering':'geometricPrecision'},layer);
-            mk('text',{x:'0.58',y:'0.38',fill:'#FFFFFF'},label).textContent='İstanbul';
-            mk('text',{x:'-1.92',y:'3.08',fill:'#FFFFFF','font-size':'0.88'},label).textContent='Pelitköy';
+            const marks=mk('g',{id:'ist-turkey-marks'},layer);
+            mk('circle',{cx:IST.x,cy:IST.y,r:.16,fill:'#111'},marks);
+            mk('circle',{cx:PEL.x,cy:PEL.y,r:.16,fill:'#111'},marks);
+            const label=mk('g',{id:'ist-turkey-labels','font-family':'Cinzel, Georgia, serif','font-weight':'700','font-size':'0.86','text-rendering':'geometricPrecision','paint-order':'stroke',stroke:'rgba(34,21,14,.55)','stroke-width':'0.16','stroke-linejoin':'round','pointer-events':'none'},layer);
+            mk('text',{x:'0.44',y:'-0.06',fill:'#FFFFFF','dominant-baseline':'middle'},label).textContent='İstanbul';
+            mk('text',{x:String(PEL.x+0.46),y:String(PEL.y+0.18),fill:'#FFFFFF','font-size':'0.82','dominant-baseline':'middle'},label).textContent='Pelitköy';
           }
 
           function stripMechanicalArms(overlay) {
@@ -648,7 +652,7 @@ jobs:
             const differences = `<p>Bu astronomik saat, Prag Astronomik Saati (Orloj) temel alınarak, açık kaynak kodları ve modern astronomik hesaplamalar kullanılarak yapılmıştır.</p>
             <ul>
             <li><strong>13 takımyıldızı:</strong> Geleneksel 12 eşit burç dilimi yerine, Yılancı da dahil 13 takımyıldızı, ekliptikle kesişen gerçek sınırlarına göre gösterilmektedir.</li>
-            <li><strong>Gündüz, gece, şafak ve alacakaranlık:</strong> Bu alanların sınırları İstanbul’un enlemine göre hesaplanmıştır. Prag Orloj’unda şafak ve akşam alacakaranlığı kuşakları kadranın alt kısmında birleşir. İstanbul’da ise yıl boyunca astronomik gece oluştuğundan bu iki kuşak gece alanıyla birbirinden ayrılır.</li>
+            <li><strong>Gün doğumu, gün batımı, şafak ve alacakaranlık:</strong> Kadrandaki bu işaret ve alanların sınırları İstanbul’un enlemine göre hesaplanmıştır. Prag Orloj’unda şafak ve alacakaranlık kuşakları kadranın alt kısmında birleşir. İstanbul’da ise yıl boyunca astronomik gece oluştuğundan bu iki kuşak gece alanıyla birbirinden ayrılır.</li>
             <li><strong>Astronomik konum hesaplamaları:</strong> Güneş ve Ay’ın kadran üzerindeki anlık konumları modern astronomik modeller kullanılarak hesaplanmaktadır.</li>
             <li><strong>Ay’ın yörünge eğimi:</strong> Ay’ın ekliptik düzlemine göre yaklaşık 5,1° olan yörünge eğimi hesaba katılmaktadır. Ay göstergesi, yörünge hareketine bağlı olarak ekliptik çizgisinin içinde veya dışında yer alabilmektedir.</li>
             <li><strong>Ay’ın görünen konumu ve evresi:</strong> Ay’ın gökyüzündeki konumu, aydınlık yüzünün oranı ve yönü, İstanbul’daki gözlemcinin konumuna göre hesaplanmaktadır.</li>
@@ -656,7 +660,7 @@ jobs:
             const questions = `<p><strong>Dakikanın tam olarak nereden okunduğunu bulabilir misiniz?</strong></p><p><strong>Mavi kuyruklu yıldızın görevi nedir?</strong></p>`;
             const differencesEN = `<p>This astronomical clock is based on the Prague Astronomical Clock (Orloj) and uses open-source code and modern astronomical calculations.</p><ul>
             <li><strong>13 constellations:</strong> Instead of the traditional twelve equal zodiac signs, thirteen constellations, including Ophiuchus, are displayed according to their actual boundaries along the ecliptic.</li>
-            <li><strong>Daylight, night, dawn and dusk:</strong> The boundaries of these areas are calculated for Istanbul’s latitude. On the Prague Orloj, the dawn and dusk bands merge at the bottom of the dial. In Istanbul, astronomical night occurs throughout the year, so these two bands are separated by the night area.</li>
+            <li><strong>Sunrise, sunset, dawn and twilight:</strong> The boundaries of these markers and areas are calculated for Istanbul’s latitude. On the Prague Orloj, the dawn and twilight bands merge at the bottom of the dial. In Istanbul, astronomical night occurs throughout the year, so these two bands are separated by the night area.</li>
             <li><strong>Astronomical position calculations:</strong> The instantaneous positions of the Sun and Moon on the dial are calculated using modern astronomical models.</li>
             <li><strong>Lunar orbital inclination:</strong> The Moon’s orbital inclination of approximately 5.1° relative to the ecliptic plane is taken into account. Depending on its orbital motion, the Moon can appear inside or outside the ecliptic line.</li>
             <li><strong>Apparent position and phase of the Moon:</strong> The Moon’s apparent position, illuminated fraction and orientation are calculated from the perspective of an observer in Istanbul.</li></ul>`;
@@ -1212,3 +1216,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+
+
