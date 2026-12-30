@@ -597,30 +597,30 @@ jobs:
             const zooming=()=>window.visualViewport && Math.abs(window.visualViewport.scale-1)>.015;
             const desktop=matchMedia('(hover: hover) and (pointer: fine)');
             const pageWrapper=wrapper.closest('.wrapper');
-            const key='orloj-layout-dpr-v2:'+screen.width+'x'+screen.height;
-            let baseline=window.devicePixelRatio||1;
-            if(desktop.matches){try{const saved=Number(sessionStorage.getItem(key));if(saved>0)baseline=saved;else sessionStorage.setItem(key,String(baseline));}catch(e){}}
             function layout(){
               if(zooming())return;
-              const ratio=desktop.matches?(window.devicePixelRatio||1)/baseline:1;
               const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
-              const normalW=Math.round(w*ratio),normalH=Math.round(h*ratio);
+              // Browser chrome coordinates are independent of Chrome page zoom.
+              // No initial DPR, stored baseline, or zoom-dependent size on desktop.
+              const fixed=desktop.matches && screen.width>800;
+              const windowW=Math.min(screen.availWidth||screen.width,window.outerWidth||screen.width);
+              const windowH=Math.min(screen.availHeight||screen.height,window.outerHeight||screen.height);
+              const normalW=fixed?windowW:w;
               const font=normalW<=420?Math.max(8.5,Math.min(10,normalW*.0235)):Math.max(9,Math.min(14,normalW*.01));
-              pageWrapper.style.setProperty('--ist-page-width',Math.max(w,normalW)+'px');
               pageWrapper.style.setProperty('--ist-footer-font',font+'px');
-              footer.style.maxWidth=Math.floor(normalW*.98)+'px';
+              const fixedSize=Math.max(80,Math.floor(Math.min(windowW-12,windowH-190)));
+              pageWrapper.style.setProperty('--ist-page-width',fixed?`max(100%, ${fixedSize}px)`:'100%');
+              footer.style.maxWidth=fixed?'98%':Math.floor(w*.98)+'px';
               const header=pageWrapper.querySelector('#ist-language');
               const reserved=(header?header.offsetHeight:26)+footer.offsetHeight+4;
-              const size=Math.max(80,Math.floor(Math.min(normalW,normalH-reserved)));
+              const size=fixed?fixedSize:Math.max(80,Math.floor(Math.min(w,h-reserved)));
               wrapper.style.setProperty('--ist-dial-size',size+'px');
               pageWrapper.style.paddingTop=Math.max(0,Math.floor((h-size-reserved)/2))+'px';
-              pageWrapper.dataset.layoutRatio=String(ratio);
             }
             let layoutFrame=0;
             function scheduleLayout(){cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(layout);}
             if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(scheduleLayout);ro.observe(footer);}
             window.addEventListener('resize',scheduleLayout);if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleLayout);layout();
-            function watchDpr(){const mq=matchMedia(`(resolution: ${window.devicePixelRatio||1}dppx)`);mq.addEventListener('change',()=>{scheduleLayout();watchDpr();},{once:true});}watchDpr();
             function fitLabels(){
               const numbers=Array.from(base.querySelectorAll('#unequalHourLabels text'));
               const labels=Array.from(base.querySelectorAll('.ist-event-label'));
@@ -1140,21 +1140,26 @@ jobs:
                 const initial=await width();const cdp=await zoomPage.context().newCDPSession(zoomPage);
                 for(const scale of [2,3,1]){await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:scale});await zoomPage.waitForTimeout(350);assert.ok(Math.abs(await width()-initial)<=2,'Pinch zoom must not resize dial layout');}
               }finally{await zoomPage.close();}
-              const desktopZoomPage=await b.newPage({locale:'tr-TR',viewport:{width:1440,height:900},deviceScaleFactor:1,screen:{width:1440,height:900}});
-              try {
-                await desktopZoomPage.goto('http://localhost:8765',{waitUntil:'load'});
-                await desktopZoomPage.waitForSelector('#ist-info-nav');
-                await desktopZoomPage.waitForTimeout(350);
-                const cdp=await desktopZoomPage.context().newCDPSession(desktopZoomPage);
-                const measure=()=>desktopZoomPage.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect();return {dial:r('svg-wrapper').width,footer:r('ist-footer').top,nav:r('ist-info-nav').top,lang:r('ist-language').bottom,top:r('svg-wrapper').top,bottom:r('svg-wrapper').bottom};});
-                const initial=await measure();
-                for(const z of [2,3,.9,1,2,1]){
-                  await cdp.send('Emulation.setDeviceMetricsOverride',{width:Math.round(1440/z),height:Math.round(900/z),deviceScaleFactor:z,mobile:false,screenWidth:1440,screenHeight:900});
+              // Regression: start at normal or reduced CSS viewport; browser window dimensions remain constant.
+              for(const initialZoom of [1,4]) {
+                const desktopZoomPage=await b.newPage({locale:'tr-TR',viewport:{width:Math.round(1440/initialZoom),height:Math.round(900/initialZoom)},deviceScaleFactor:2*initialZoom,screen:{width:1440,height:900}});
+                try {
+                  await desktopZoomPage.addInitScript(()=>{Object.defineProperty(window,'outerWidth',{get:()=>1440});Object.defineProperty(window,'outerHeight',{get:()=>900});});
+                  await desktopZoomPage.goto('http://localhost:8765',{waitUntil:'load'});
+                  await desktopZoomPage.waitForSelector('#ist-info-nav');
                   await desktopZoomPage.waitForTimeout(350);
-                  const v=await measure();assert.ok(Math.abs(v.dial-initial.dial)<5,JSON.stringify({z,initial,v}));
-                  assert.ok(v.lang<=v.top+1&&v.footer>=v.bottom-1&&v.nav>=v.footer,JSON.stringify({z,v}));
-                }
-              }finally{await desktopZoomPage.close();}
+                  const cdp=await desktopZoomPage.context().newCDPSession(desktopZoomPage);
+                  const measure=()=>desktopZoomPage.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect();return {dial:r('svg-wrapper').width,footer:r('ist-footer').top,nav:r('ist-info-nav').top,lang:r('ist-language').bottom,top:r('svg-wrapper').top,bottom:r('svg-wrapper').bottom};});
+                  const initial=await measure();
+                  assert.ok(initial.dial>500,JSON.stringify({initialZoom,initial}));
+                  for(const z of [2,4,.9,1,4,1]){
+                    await cdp.send('Emulation.setDeviceMetricsOverride',{width:Math.round(1440/z),height:Math.round(900/z),deviceScaleFactor:2*z,mobile:false,screenWidth:1440,screenHeight:900});
+                    await desktopZoomPage.waitForTimeout(350);
+                    const v=await measure();assert.ok(Math.abs(v.dial-initial.dial)<2,JSON.stringify({z,initial,v}));
+                    assert.ok(v.lang<=v.top+1&&v.footer>=v.bottom-1&&v.nav>=v.footer,JSON.stringify({z,v}));
+                  }
+                }finally{await desktopZoomPage.close();}
+              }
               const minutePage=await b.newPage({locale:'tr-TR',viewport:{width:393,height:852},timezoneId:'America/New_York'});
               try {
                 await minutePage.clock.setFixedTime(new Date('2026-12-27T13:01:50Z'));
