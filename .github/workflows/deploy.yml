@@ -523,14 +523,12 @@ jobs:
             const mk=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
             const layer=mk('g',{id:'ist-turkey-focus','clip-path':'url(#ist-earth-clip)','data-note':'Turkey focus overlay'},earth);
             const TURKEY_PATH="M22.7707,4.9545L22.1540,5.3841L21.5945,5.0148L19.9368,5.0634L19.3732,5.4432L17.8023,5.9722L17.0324,6.0513L15.4616,6.9525L14.2752,7.1018L13.4728,6.8453L11.9186,7.5173L11.4133,7.2068L11.4135,8.2330L11.0501,8.6683L10.6841,9.1024L10.0847,8.3196L10.5919,7.5868L9.7095,7.8155L8.4566,7.4836L7.5009,8.6024L5.2587,8.9227L4.0277,7.9828L2.4321,7.9621L2.1018,8.7299L1.0753,8.9605L-0.3634,7.9870L-1.9798,8.0050L-2.8202,6.1596L-3.8583,5.1095L-3.1200,3.6958L-4.0018,2.7881L-2.3884,1.0634L-0.2227,1.0126L0.3636,-0.3919L3.0173,-0.1842L4.6414,-1.4343L6.2143,-2.0277L8.4667,-2.2049L10.9529,-1.1018L12.9838,-0.5883L14.5373,-1.0535L15.7229,-1.0394L17.1754,-2.2119L18.5758,-2.5146L19.9942,-1.8353L20.3260,-1.2371L20.3438,-0.3337L21.4134,-0.0619L22.0311,0.3673L21.1984,1.0517L21.9627,3.0449L21.7846,3.6532L22.7707,4.9545L22.7707,4.9545ZM-3.9368,-1.5767L-2.5236,-2.1200L-1.3476,-1.8534L-1.1917,-1.1415L0.0139,-0.5390L-0.2396,-0.0866L-1.8953,0.0007L-2.5015,0.5612L-3.6984,1.5260L-4.1135,0.6521L-4.0818,0.2717L-3.7438,0.0753L-3.2807,-1.0678L-3.9368,-1.5767Z";
-            const IST={x:0,y:0}, PEL={x:-2.9615336321310064,y:2.8516195216626574};
+            const PEL={x:-2.9615336321310064,y:2.8516195216626574};
             mk('path',{d:TURKEY_PATH,fill:'#E30A17'},layer);
             const marks=mk('g',{id:'ist-turkey-marks'},layer);
-            mk('circle',{cx:IST.x,cy:IST.y,r:.28,fill:'#111'},marks);
             mk('circle',{cx:PEL.x,cy:PEL.y,r:.28,fill:'#111'},marks);
             const label=mk('g',{id:'ist-turkey-labels','font-family':'Cinzel, Georgia, serif','font-weight':'700','font-size':'1.7','text-rendering':'geometricPrecision',style:'font-size:1.7px !important; fill:white !important;','paint-order':'stroke',stroke:'rgba(34,21,14,.55)','stroke-width':'0.22','stroke-linejoin':'round','pointer-events':'none'},layer);
-            mk('text',{x:'0.65',y:'-0.55',fill:'#FFFFFF','dominant-baseline':'middle'},label).textContent='İstanbul';
-            mk('text',{x:String(PEL.x+0.65),y:String(PEL.y+0.45),fill:'#FFFFFF','font-size':'1.7','dominant-baseline':'middle'},label).textContent='Pelitköy';
+            mk('text',{x:String(PEL.x+0.65),y:String(PEL.y+0.45),fill:'#FFFFFF','font-size':'1.7','dominant-baseline':'middle'},label).textContent='PELİTKÖY';
           }
 
           function stripMechanicalArms(overlay) {
@@ -1038,8 +1036,8 @@ jobs:
               assert.equal(await p.locator('#ist-white-flag-star').evaluate(e=>e.points.numberOfItems),10);
               assert.equal(await p.locator('#ist-white-flag-star').evaluate(e=>getComputedStyle(e).fill),'rgb(255, 255, 255)');
               assert.equal(await p.locator('#svg-wrapper circle.pin,#svg-wrapper circle.pinSphere').count(),0);
-              assert.deepEqual(await p.locator('#ist-turkey-labels text').allTextContents(),['İstanbul','Pelitköy']);
-              assert.equal(await p.locator('#ist-turkey-marks circle').count(),2);
+              assert.deepEqual(await p.locator('#ist-turkey-labels text').allTextContents(),['PELİTKÖY']);
+              assert.equal(await p.locator('#ist-turkey-marks circle').count(),1);
               assert.ok(await p.locator('#ist-turkey-labels').evaluate(e=>e.parentElement.lastElementChild===e));
 
               assert.equal(await p.title(), 'Noyan’ın Astronomik Saati');
@@ -1248,6 +1246,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-
-
