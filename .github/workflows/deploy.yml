@@ -533,6 +533,29 @@ jobs:
             mk('text',{x:'-1.92',y:'3.08',fill:'#FFFFFF','font-size':'0.88'},label).textContent='Pelitköy';
           }
 
+          function stripMechanicalArms(overlay) {
+            if(!overlay || overlay.dataset.armsStripped==='1') return;
+            const keepToken = el => {
+              const token = [el.getAttribute('class')||'', el.getAttribute('href')||'', el.getAttribute('xlink:href')||''].join(' ');
+              return /handSymbol|hourAngleStarSymbol/.test(token);
+            };
+            const trimGroup = sel => {
+              const g = overlay.querySelector(sel);
+              if(!g) return;
+              [...g.children].forEach(el => {
+                if(!keepToken(el)) el.remove();
+              });
+            };
+            trimGroup('#hand');
+            trimGroup('#moon-hand');
+            overlay.querySelectorAll('#ist-moon-arm').forEach(el=>el.remove());
+            overlay.querySelectorAll('.leverRafieGolden,.leverSymbol,.leverRafieSymbol').forEach(el=>el.remove());
+            overlay.querySelectorAll('#hand line,#hand path,#hand circle,#hand ellipse,#hand polygon,#hand polyline,#hand rect,#moon-hand line,#moon-hand path,#moon-hand circle,#moon-hand ellipse,#moon-hand polygon,#moon-hand polyline,#moon-hand rect').forEach(el=>{
+              if(!keepToken(el)) el.remove();
+            });
+            overlay.dataset.armsStripped='1';
+          }
+
           function start() {
             const wrapper=document.getElementById('svg-wrapper'), base=wrapper&&wrapper.querySelector('svg:not(.svg-overlay)'), overlay=wrapper&&wrapper.querySelector('svg.svg-overlay'), footer=document.getElementById('ist-footer');
             if(!base || !overlay || !footer || overlay.querySelectorAll('#symbols > g').length!==13){setTimeout(start,120);return;}
@@ -541,6 +564,7 @@ jobs:
             overlay.querySelectorAll('#time .timeText, #time .timeText tspan').forEach(el => { el.style.setProperty('fill', '#FFECAE', 'important'); el.style.setProperty('stroke', 'none', 'important'); el.style.setProperty('stroke-width', '0', 'important'); });
             ensureVectorEarth(overlay);
             ensureTurkeyFocus(overlay);
+            stripMechanicalArms(overlay);
             const mk=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
             const svg=mk('svg',{id:'ist-comets',viewBox:'-300 -300 600 600','aria-hidden':'true'},wrapper);
             Object.assign(svg.style,{position:'absolute',top:'0',right:'0',bottom:'0',left:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'7',overflow:'visible'});
