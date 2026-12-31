@@ -1,1 +1,74 @@
-
+name: Scan archived Noyan build dependencies
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Download exact backup and verify digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52951870292/artifacts" > artifacts.json
+          id=$(jq -er '[.artifacts[] | select(.name == "noyan-build-backup" and .expired == false)] | if length == 1 then .[0].id else error("Expected one unexpired backup") end' artifacts.json)
+          digest=$(jq -er --argjson id "$id" '.artifacts[] | select(.id == $id) | .digest' artifacts.json)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > backup.zip
+          echo "${digest#sha256:}  backup.zip" | sha256sum -c -
+          echo "Verified artifact digest: $digest"
+      - name: Extract archive without executing its contents
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          python3 - <<'PY'
+          import pathlib, zipfile, tarfile, shutil
+          root = pathlib.Path.cwd()
+          with zipfile.ZipFile('backup.zip') as z:
+              with z.open('noyan-build-backup.tar.gz') as src, open('outer.tar.gz','wb') as dst:
+                  shutil.copyfileobj(src,dst)
+          for archive, dest in [('outer.tar.gz','scan-tree'), ('scan-tree/prepared-source.tar.gz','scan-tree/prepared-source')]:
+              p = root / dest
+              p.mkdir()
+              with tarfile.open(archive) as t:
+                  t.extractall(p, filter='data')
+          PY
+          (cd scan-tree && sha256sum --strict -c SHA256SUMS.txt > "$RUNNER_TEMP/hash-check.txt")
+          mv scan-tree/prepared-source.tar.gz "$RUNNER_TEMP/prepared-source.tar.gz"
+          echo 'Internal file hashes verified. Both tar layers extracted.'
+      - name: Install scanner and update signatures
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clamav clamav-freshclam
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --version
+      - name: Scan extracted files and report findings
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          set +e
+          clamscan --recursive --infected --alert-exceeds-max=yes --alert-encrypted=yes --max-filesize=400M --max-scansize=1000M --max-files=100000 --follow-dir-symlinks=0 --follow-file-symlinks=0 --log="$RUNNER_TEMP/scan-report.txt" scan-tree
+          result=$?
+          set -e
+          echo "ClamAV exit code: $result"
+          case "$result" in
+            0) echo 'No detections reported; this is not a guarantee of safety.' ;;
+            1) echo 'Detection or heuristic alert; investigate before downloading.' ;;
+            *) echo 'Scan error; result is inconclusive.' ;;
+          esac
+          exit "$result"
+      - name: Upload scan report only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: noyan-security-scan-report
+          path: ${{ runner.temp }}/scan-report.txt
+          if-no-files-found: warn
+          retention-days: 30
