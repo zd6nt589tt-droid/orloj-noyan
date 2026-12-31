@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP"
           set +e
-          clamscan --recursive --infected --alert-exceeds-max=yes --alert-encrypted=yes --max-filesize=400M --max-scansize=1000M --max-files=100000 --follow-dir-symlinks=0 --follow-file-symlinks=0 --log="$RUNNER_TEMP/scan-report.txt" scan-tree
+          clamscan --recursive --infected --alert-exceeds-max=yes --alert-encrypted=yes --max-filesize=1024M --max-scansize=2048M --max-files=100000 --follow-dir-symlinks=0 --follow-file-symlinks=0 --log="$RUNNER_TEMP/scan-report.txt" scan-tree
           result=$?
           set -e
           echo "ClamAV exit code: $result"
