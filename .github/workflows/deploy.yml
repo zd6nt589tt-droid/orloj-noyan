@@ -15,12 +15,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - name: Original Orloj source (pinned revision)
+      - name: Checkout own repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          repository: kshetline/prague-clock
-          ref: 09421b65c8331459f665417277bc0d0ecdaa169f
           persist-credentials: false
+
+      - name: Restore pinned upstream from local archive
+        run: |
+          echo '143a41ae7bd25705f926d62f70582b0af9c3155c54c495ef674e7bb3eb667619  vendor/prague-clock-09421b65c8331459f665417277bc0d0ecdaa169f.zip' | sha256sum -c -
+          temp=$(mktemp -d)
+          unzip -q 'vendor/prague-clock-09421b65c8331459f665417277bc0d0ecdaa169f.zip' -d "$temp"
+          cp -a "$temp/prague-clock-09421b65c8331459f665417277bc0d0ecdaa169f/." .
+          rm -rf "$temp"
 
       - name: Apply Istanbul V56.1 modifications
         run: |
